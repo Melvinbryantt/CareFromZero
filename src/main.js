@@ -1,6 +1,8 @@
 import { ACTIVIDADES } from './datos/actividades.js';
 import { ALERTAS } from './datos/seguridad.js';
 import { DIAGNOSTICOS, EVITAR } from './datos/diagnosticos.js';
+import { verMedida } from './datos/medidas.js';
+import { textoDelCaso, mensajeParaIA, archivoDelCaso } from './ia/caso.js';
 import { leerVideo } from './pose.js';
 import { analizar } from './analisis/analisis.js';
 import { buscarHallazgos } from './analisis/hallazgos.js';
@@ -27,7 +29,7 @@ function inicio() {
     <h1>Mira cómo se mueven tus rodillas y tu cuerpo</h1>
     <p>Grábate caminando, haciendo sentadillas o en una escalera. El programa mide lo que se ve en el video, te explica qué podría estar pasando y te propone ejercicios.</p>
     <div class="caja"><h3>Tu video no sale de tu teléfono o computadora</h3>
-      <p>Se analiza aquí mismo y no se guarda. Las fotos del resultado llevan la cara tapada. Al cerrar la página se borra todo.</p></div>
+      <p>Se analiza aquí mismo y no se guarda. Las fotos del resultado llevan la cara tapada. Al cerrar la página se borra todo. Solo sale algo si tú decides compartirlo con tu propia IA, y nunca el video.</p></div>
     <div class="caja"><h3>Es una ayuda, no un diagnóstico</h3>
       <p>Una cámara no puede ver el cartílago, los ligamentos ni los huesos. Si puedes ir a un médico o fisioterapeuta, hazlo y enséñale el resultado.</p></div>
     <div class="fila"><button data-ir="seguir">Empezar</button></div>`, { seguir: seguridad });
@@ -124,13 +126,6 @@ async function procesar(act, archivo) {
   }
 }
 
-const NOMBRES = {
-  frontal_izq: ['Rodilla izquierda, desvío', '°'], frontal_der: ['Rodilla derecha, desvío', '°'],
-  balanceo: ['Inclinación hacia la pierna de apoyo', '°'], inclinacion_fija: ['Inclinación constante', '°'],
-  desvio_cadera: ['Desplazamiento de la cadera', '% del largo de la pierna'], flexion_rodilla: ['Rodilla doblada', '°'],
-  tronco_adelante: ['Tronco inclinado', '°'], cadencia: ['Ritmo', ' pasos por minuto'],
-};
-
 async function resultado() {
   const d = estado.datos;
   const hallazgos = buscarHallazgos(estado.resultados, ACTIVIDADES);
@@ -159,14 +154,78 @@ async function resultado() {
       ${d.diagnosticos.length ? `<p>Diagnósticos que indicó la persona: ${DIAGNOSTICOS.filter((x) => d.diagnosticos.includes(x.id)).map((x) => x.texto).join('; ')}</p>` : ''}
       ${d.evitar.length ? `<p>Prohibido por su médico: ${EVITAR.filter((x) => d.evitar.includes(x.id)).map((x) => x.texto).join('; ')}</p>` : ''}
       ${d.notas ? `<p>Notas: ${escapar(d.notas)}</p>` : ''}
-      ${hechos.map((a) => `<h3>${a.nombre}</h3><ul>${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${NOMBRES[k][0]}: ${Math.round(m.valor)}${NOMBRES[k][1]}</li>`).join('')}</ul>`).join('')}
+      ${hechos.map((a) => `<h3>${a.nombre}</h3><ul>${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${verMedida(k, m)}</li>`).join('')}</ul>`).join('')}
       <p class="nota">Medidas en 2D con una sola cámara (MediaPipe Pose). Desvío de rodilla: ángulo de proyección frontal; positivo es hacia adentro. El error puede ser de varios grados. Sirven mejor para comparar a la misma persona en el tiempo que como valor exacto.</p></div>
-    <div class="fila noimprimir"><button data-ir="imprimir">Guardar o imprimir</button><button class="segundo" data-ir="atras">Añadir otro video</button></div>`, { imprimir: () => window.print(), atras: videos });
+    <div class="fila noimprimir"><button data-ir="imprimir">Guardar o imprimir</button><button class="segundo" data-ir="ia">Pedir ayuda a mi IA</button><button class="segundo" data-ir="atras">Añadir otro video</button></div>`, { imprimir: () => window.print(), ia: () => pedirIA({ datos: d, resultados: estado.resultados, hallazgos, plan }), atras: videos });
 
   for (const img of app.querySelectorAll('.foto')) {
     const x = hallazgos[img.dataset.h].detalles[0];
     try { img.src = await estado.videos[x.actividad].foto(x.t); img.hidden = false; } catch (e) { console.warn('Sin foto', e); }
   }
+}
+
+function descargar(url, nombre) {
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre; a.click();
+}
+
+function pedirIA(caso) {
+  let fotos = null; // se crean una sola vez, y solo si la persona las pide
+  pantalla(`
+    <h1>Pedir ayuda a mi IA</h1>
+    <p>Puedes llevar tu resultado a la inteligencia artificial que ya uses, con tu propia cuenta. Aquí no se envía nada: tú copias y pegas.</p>
+    <div class="caja alto"><p><strong>Lo que pegues allí llega a la empresa de esa IA.</strong> El video no se comparte. Una IA puede equivocarse: si te propone algo que duele o que tu médico prohibió, no lo hagas.</p></div>
+    <div class="caja">
+      <label class="opcion"><input type="checkbox" id="salud" checked><span>Incluir mi edad, peso, dolor, diagnósticos y notas</span></label>
+      <label class="opcion"><input type="checkbox" id="fotos"><span>Incluir fotos de mis videos, con mi cara tapada. Se ven mi cuerpo, el lugar y otras personas que salgan.</span></label>
+    </div>
+    <div id="vista"></div>
+    <label for="texto"><h3>Esto es lo que se comparte</h3></label>
+    <textarea id="texto" rows="12" readonly></textarea>
+    <p role="status" id="aviso"></p>
+    <div class="fila"><button data-ir="copiar">Copiar el texto</button><button class="segundo" data-ir="bajar" id="bajar" hidden>Descargar fotos</button></div>
+    <h2>Si tu IA se conecta por MCP</h2>
+    <p>Descarga este archivo y tu programa de IA podrá leerlo. Lleva lo mismo que elegiste arriba. La guía está en docs/conectar-ia.md.</p>
+    <div class="fila"><button class="segundo" data-ir="mcp">Descargar para MCP</button><button class="segundo" data-ir="atras">Volver a mi resultado</button></div>`, {
+    atras: resultado,
+    async copiar() {
+      try { await navigator.clipboard.writeText($('#texto').value); $('#aviso').textContent = 'Copiado. Pégalo en tu IA.'; } catch {
+        $('#texto').select(); $('#aviso').textContent = 'No pude copiarlo solo. El texto está seleccionado: cópialo tú.';
+      }
+    },
+    bajar: () => Object.entries(fotos).forEach(([id, url]) => descargar(url, `carefromzero-${id}.jpg`)),
+    mcp() {
+      const url = URL.createObjectURL(new Blob([archivoDelCaso(textoDelCaso(caso, { salud: $('#salud').checked }), $('#fotos').checked ? fotos : {})], { type: 'application/json' }));
+      descargar(url, `carefromzero-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      $('#aviso').textContent = 'Descargado. Déjalo en tu carpeta de Descargas.';
+    },
+  });
+  const actualizar = async () => {
+    const conFotos = $('#fotos').checked;
+    if (conFotos && !fotos) {
+      $('#aviso').textContent = 'Preparando fotos…';
+      app.querySelectorAll('button, #fotos').forEach((b) => { b.disabled = true; });
+      const nuevas = {};
+      try {
+        for (const [id, v] of Object.entries(estado.videos)) nuevas[id] = await v.hoja(Object.values(caso.resultados[id].medidas).map((m) => m.t));
+        fotos = nuevas;
+        $('#aviso').textContent = '';
+      } catch (e) {
+        console.error(e);
+        $('#fotos').checked = false;
+        $('#aviso').textContent = 'No pude preparar las fotos. Puedes compartir solo el texto.';
+      }
+      app.querySelectorAll('button, #fotos').forEach((b) => { b.disabled = false; });
+    }
+    const listas = $('#fotos').checked;
+    $('#bajar').hidden = !listas;
+    $('#vista').innerHTML = listas ? Object.entries(fotos).map(([id, url]) => `<img class="foto" src="${url}" alt="Fotos que se comparten: ${ACTIVIDADES.find((a) => a.id === id).nombre}">`).join('') : '';
+    $('#texto').value = mensajeParaIA(textoDelCaso(caso, { salud: $('#salud').checked }), listas);
+  };
+  $('#salud').onchange = actualizar;
+  $('#fotos').onchange = actualizar;
+  actualizar();
 }
 
 inicio();

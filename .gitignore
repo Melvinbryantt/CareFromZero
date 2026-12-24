@@ -13,3 +13,4 @@ public/wasm/
 *.jpg
 *.jpeg
 mis-datos/
+carefromzero-*.json

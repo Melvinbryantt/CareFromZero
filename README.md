@@ -13,10 +13,11 @@ Está pensado para quien tiene dolor de rodilla y hoy no puede pagar un fisioter
 3. Analiza hasta seis videos: caminar (de frente y de lado), sentadilla (de frente y de lado), subir y bajar escaleras.
 4. Muestra lo que vio, con la foto del momento y la cara tapada.
 5. Propone un plan de ejercicios de muslo y cadera, y un resumen para enseñar a un profesional.
+6. Si quieres, prepara tu caso para que te ayude la IA que prefieras, copiando y pegando o por MCP.
 
 ## Privacidad
 
-El video se analiza en tu propio navegador. No se sube ni se guarda, y todo se borra al cerrar la página. El navegador tiene bloqueado cualquier envío de datos; lo único que descarga de fuera es el modelo que reconoce el cuerpo (de Google). Esa regla está en `index.html`: no la quites. También bloquea las estadísticas de uso que MediaPipe envía por defecto.
+El video se analiza en tu propio navegador. No se sube ni se guarda, y todo se borra al cerrar la página. El navegador tiene bloqueado cualquier envío de datos; lo único que descarga de fuera es el modelo que reconoce el cuerpo (de Google). Si quieres, puedes llevar tu resultado a la IA que ya uses ([cómo funciona](docs/conectar-ia.md)); lo decides tú, ves antes lo que se comparte y el video no se incluye. Esa regla de bloqueo está en `index.html`: no la quites. También bloquea las estadísticas de uso que MediaPipe envía por defecto.
 
 ## Cómo usarlo en tu computadora
 

@@ -90,6 +90,29 @@ export async function leerVideo(archivo, lienzo, avance) {
         dibujar(lienzoFoto, video, cuadros.find((c) => Math.abs(c.t - t) < 1e-6)?.puntos);
         return lienzoFoto.toDataURL('image/jpeg', 0.8);
       },
+      /** Seis momentos en una sola imagen. Solo cuadros con cuerpo detectado: sin él no se puede tapar la cara. */
+      async hoja(importantes) {
+        const conCuerpo = cuadros.filter((c) => c.puntos);
+        const elegidos = new Set(conCuerpo.filter((c) => importantes.some((t) => Math.abs(t - c.t) < 1e-6)).slice(0, 2));
+        for (let i = 0; i < 6 && elegidos.size < 6; i++) elegidos.add(conCuerpo[Math.round(((i + 0.5) / 6) * (conCuerpo.length - 1))]);
+        const orden = [...elegidos].sort((a, b) => a.t - b.t);
+        const ancho = video.videoWidth > video.videoHeight ? 400 : 260;
+        const alto = Math.round((ancho * video.videoHeight) / video.videoWidth);
+        const hoja = document.createElement('canvas');
+        hoja.width = ancho * 3;
+        hoja.height = alto * Math.ceil(orden.length / 3);
+        const c = hoja.getContext('2d');
+        const uno = document.createElement('canvas');
+        for (const [i, cuadro] of orden.entries()) {
+          await irA(video, cuadro.t);
+          dibujar(uno, video, cuadro.puntos);
+          const [x, y] = [(i % 3) * ancho, Math.floor(i / 3) * alto];
+          c.drawImage(uno, x, y, ancho, alto);
+          c.fillStyle = '#000'; c.fillRect(x, y, 64, 24);
+          c.fillStyle = '#fff'; c.font = '16px sans-serif'; c.fillText(`${cuadro.t.toFixed(1)} s`, x + 6, y + 18);
+        }
+        return hoja.toDataURL('image/jpeg', 0.75);
+      },
       cerrar() { URL.revokeObjectURL(video.src); video.removeAttribute('src'); },
     };
   } catch (e) {
