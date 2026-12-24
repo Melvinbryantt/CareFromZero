@@ -14,7 +14,7 @@ Está pensado para quien tiene dolor de rodilla y hoy no puede pagar un fisioter
 2. Pide edad, peso (libras o kilos), altura (pies o metros), dolor, si hay un diagnóstico médico y lo que prohibió el médico.
 3. Hace las preguntas de una consulta de fisioterapia: dónde duele, cómo empezó, cuándo duele, si falla o se hincha y qué te cuesta más ([de dónde salen](docs/consulta-fisioterapeuta.md)).
 4. Si quieres, abre tu informe en PDF y te propone qué marcar (tú confirmas), y guarda imágenes de tu resonancia para tu médico. No las interpreta.
-5. Analiza hasta seis videos: caminar (de frente y de lado), sentadilla (de frente y de lado), subir y bajar escaleras. O un solo video con todo: reconoce cada movimiento y te deja corregirlo. Puedes grabar desde la página, con guía por voz. Pregunta si te dolió al hacerlo y ofrece la prueba de la silla de 30 segundos.
+5. Analiza hasta seis videos: caminar (de frente y de lado), sentadilla (de frente y de lado), subir y bajar escaleras. O un solo video con todo: reconoce cada movimiento y te deja corregirlo. Puedes grabar desde la página, con guía por voz. Hay pruebas aparte de movilidad de rodilla, tobillo y cadera, que comparan las dos piernas. Pregunta si te dolió al hacerlo y ofrece la prueba de la silla de 30 segundos.
 6. Mira tronco, cadera, rodillas y pies, y enseña un mapa del cuerpo. Dice lo que vio en palabras sencillas, con la foto del momento y la cara tapada. Los números y la explicación técnica están aparte, en "Cómo funciona por dentro".
 7. Propone un plan de ejercicios de muslo y cadera, y un resumen para enseñar a un profesional.
 8. Si quieres, prepara tu caso para que te ayude la IA que prefieras, copiando y pegando o por MCP.

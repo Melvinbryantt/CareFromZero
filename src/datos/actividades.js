@@ -11,4 +11,11 @@ export const ACTIVIDADES = [
     pasos: ['Deja el teléfono abajo, mirando a la escalera.', 'Sube 5 escalones o más, de espaldas al teléfono.', 'Usa el pasamanos si lo necesitas.'] },
   { id: 'bajar', nombre: 'Bajar escaleras', tipo: 'pasos', vista: 'frente',
     pasos: ['Deja el teléfono abajo, mirando a la escalera.', 'Baja 5 escalones o más, de frente al teléfono.', 'Usa el pasamanos. Si te duele mucho, no hagas esta.'] },
+  // Movilidad: primero la pierna cercana al teléfono; luego se da la vuelta y repite con la otra.
+  { id: 'mov_rodilla', nombre: 'Doblar la rodilla', tipo: 'movilidad', mide: 'rodilla', vista: 'lado', segundos: 50, evita: ['pie'],
+    pasos: ['Ponte de lado al teléfono, a unos 3 pasos, agarrado a una silla.', 'Quédate de pie, quieto y bien estirado, 2 segundos.', 'Con la pierna más cercana al teléfono, lleva el talón hacia el glúteo, despacio, 3 veces.', 'Date la vuelta, quédate quieto 2 segundos y hazlo con la otra pierna.'] },
+  { id: 'mov_tobillo', nombre: 'Doblar el tobillo', tipo: 'movilidad', mide: 'tobillo', vista: 'lado', segundos: 50, evita: ['pie', 'sentadilla'],
+    pasos: ['Ponte de lado al teléfono, a unos 3 pasos, con las manos en una pared.', 'Quédate de pie, quieto, 2 segundos.', 'Adelanta la pierna más cercana al teléfono y lleva esa rodilla hacia la pared, sin levantar el talón, 3 veces.', 'Date la vuelta, quédate quieto 2 segundos y hazlo con la otra pierna.'] },
+  { id: 'mov_cadera', nombre: 'Subir la rodilla', tipo: 'movilidad', mide: 'cadera', vista: 'lado', segundos: 50, evita: ['pie'],
+    pasos: ['Ponte de lado al teléfono, a unos 3 pasos, agarrado a una silla.', 'Quédate de pie, quieto, 2 segundos.', 'Sube la rodilla más cercana al teléfono hacia el pecho, sin echarte hacia atrás, despacio, 3 veces.', 'Date la vuelta, quédate quieto 2 segundos y hazlo con la otra pierna.'] },
 ];

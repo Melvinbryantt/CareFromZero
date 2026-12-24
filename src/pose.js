@@ -1,7 +1,12 @@
 // Lee el video cuadro por cuadro DENTRO del navegador. El video no se envía a ningún sitio.
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 
-const MODELO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const modelo = (cual) => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${cual}/float16/1/pose_landmarker_${cual}.task`;
+// El más preciso pesa 30 MB y el normal 9. Con ahorro de datos, mala conexión o poca memoria se usa el normal.
+const puedeConElPreciso = () => {
+  const { connection: red, deviceMemory: memoria } = navigator;
+  return !red?.saveData && !/2g|3g/.test(red?.effectiveType ?? '') && !(memoria < 4);
+};
 const CUADROS_POR_SEGUNDO = 15;
 const MAX_SEGUNDOS = 30;
 export const MAX_TODO = 120; // segundos de un video con varios movimientos
@@ -38,7 +43,8 @@ async function abrir(archivo) {
   return video;
 }
 
-function dibujar(lienzo, video, puntos) {
+/** etiquetas: [{ punto, texto }], para escribir el ángulo al lado de la articulación. */
+function dibujar(lienzo, video, puntos, etiquetas = []) {
   const escala = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
   lienzo.width = video.videoWidth * escala;
   lienzo.height = video.videoHeight * escala;
@@ -57,14 +63,25 @@ function dibujar(lienzo, video, puntos) {
   for (const [a, b] of HUESOS) { c.beginPath(); c.moveTo(...xy(a)); c.lineTo(...xy(b)); c.stroke(); }
   c.fillStyle = '#fff';
   for (const i of [23, 24, 25, 26, 27, 28]) { c.beginPath(); c.arc(...xy(i), c.lineWidth * 1.4, 0, 7); c.fill(); }
+  const alto = Math.max(16, lienzo.height / 22);
+  c.font = `700 ${alto}px sans-serif`; c.textBaseline = 'middle';
+  for (const { punto, texto } of etiquetas) {
+    const [x, y] = xy(punto); const ancho = c.measureText(texto).width + alto * 0.7;
+    const izquierda = Math.min(x + alto * 0.8, lienzo.width - ancho); // que no se salga de la imagen
+    c.fillStyle = '#10151c'; c.fillRect(izquierda, y - alto * 0.7, ancho, alto * 1.4);
+    c.fillStyle = '#fff'; c.fillText(texto, izquierda + alto * 0.35, y);
+  }
 }
 
-async function crearDetector() {
+async function crearDetector(cual = 'full') {
   const motor = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href);
   const crear = (delegate) => PoseLandmarker.createFromOptions(motor, {
-    baseOptions: { modelAssetPath: MODELO, delegate }, runningMode: 'VIDEO', numPoses: 1,
+    baseOptions: { modelAssetPath: modelo(cual), delegate }, runningMode: 'VIDEO', numPoses: 1,
   });
-  return crear('GPU').catch(() => crear('CPU'));
+  return crear('GPU').catch(() => crear('CPU')).catch((e) => {
+    if (cual === 'full') throw e;
+    return crearDetector('full');
+  });
 }
 
 /** Para mirar la cámara en directo antes de grabar. mirar() → puntos o null */
@@ -76,11 +93,11 @@ export async function detectorEnVivo() {
   };
 }
 
-export async function leerVideo(archivo, lienzo, avance, maximo = MAX_SEGUNDOS) {
+export async function leerVideo(archivo, lienzo, avance, maximo = MAX_SEGUNDOS, cual = puedeConElPreciso() ? 'heavy' : 'full') {
   const video = await abrir(archivo);
   let detector;
   try {
-    detector = await crearDetector();
+    detector = await crearDetector(cual);
     const fin = Math.min(video.duration, maximo);
     const total = Math.floor(fin * CUADROS_POR_SEGUNDO);
     const cuadros = [];
@@ -126,6 +143,41 @@ export async function leerVideo(archivo, lienzo, avance, maximo = MAX_SEGUNDOS) 
           c.fillStyle = '#fff'; c.font = '16px sans-serif'; c.fillText(`${cuadro.t.toFixed(1)} s`, x + 6, y + 18);
         }
         return hoja.toDataURL('image/jpeg', 0.75);
+      },
+      /** Reproduce el video con el esqueleto. etiquetas(t) → lo que se escribe; alCambiar(t, andando) en cada imagen. */
+      ver(lienzoVer, { desde = 0, hasta = Infinity, etiquetas, alCambiar }) {
+        const tope = Math.min(hasta, cuadros.at(-1).t);
+        const pintar = () => {
+          const t = Math.min(tope, video.currentTime);
+          const { puntos } = cuadros[Math.min(cuadros.length - 1, Math.round(t * CUADROS_POR_SEGUNDO))];
+          if (puntos) dibujar(lienzoVer, video, puntos, etiquetas(t));
+          else { const c = lienzoVer.getContext('2d'); c.fillStyle = '#1d3b36'; c.fillRect(0, 0, lienzoVer.width, lienzoVer.height); } // sin cuerpo no se puede tapar la cara
+          alCambiar(t, !video.paused);
+        };
+        const seguir = () => {
+          if (!lienzoVer.isConnected || video.currentTime >= tope) video.pause();
+          if (!lienzoVer.isConnected) return;
+          pintar();
+          if (!video.paused) requestAnimationFrame(seguir);
+        };
+        let pedido = null; let yendo = false;
+        const ir = async (t) => {
+          video.pause(); pedido = Math.max(desde, Math.min(tope, t));
+          if (yendo) return; // al arrastrar llegan muchos: solo importa el último
+          yendo = true;
+          try { while (pedido != null) { const a = pedido; pedido = null; await irA(video, a); if (lienzoVer.isConnected) pintar(); } } finally { yendo = false; }
+        };
+        return {
+          ir,
+          async andar(velocidad) {
+            if (!video.paused) { video.pause(); return; }
+            if (video.currentTime >= tope - 0.05 || video.currentTime < desde) await ir(desde);
+            video.playbackRate = velocidad;
+            await video.play();
+            seguir();
+          },
+          parar: () => video.pause(),
+        };
       },
       cerrar() { URL.revokeObjectURL(video.src); video.removeAttribute('src'); },
     };

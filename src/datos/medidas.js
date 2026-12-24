@@ -9,12 +9,28 @@ export const MEDIDAS = {
   tronco_adelante: ['Tronco inclinado', '°'], tronco_lado: ['Tronco hacia un lado al bajar', '°'], caida_cadera: ['Caída de la cadera al pisar', '°'],
   talon: ['Talón levantado', '% del largo de la pierna'], rodilla_dobla: ['Rodilla al caminar, lo más doblada', '°'],
   rodilla_estira: ['Rodilla al caminar, lo más estirada', '°'], ritmo_desigual: ['Diferencia entre un paso y otro', '%'], cadencia: ['Ritmo', ' pasos por minuto'],
+  tobillo_izq: ['Tobillo izquierdo, cuánto se dobla', '°'], tobillo_der: ['Tobillo derecho, cuánto se dobla', '°'],
+  dobla_izq: ['Rodilla izquierda, lo más doblada', '°'], dobla_der: ['Rodilla derecha, lo más doblada', '°'],
+  recta_izq: ['Rodilla izquierda, de pie y estirada', '°'], recta_der: ['Rodilla derecha, de pie y estirada', '°'],
+  sube_izq: ['Cadera izquierda, cuánto sube la rodilla', '°'], sube_der: ['Cadera derecha, cuánto sube la rodilla', '°'],
 };
 export const verMedida = (id, m) => `${t(MEDIDAS[id][0])}: ${Math.round(m.valor)}${t(MEDIDAS[id][1])}${m.dePie != null ? ` (${t('de pie')}: ${Math.round(m.dePie)}°)` : ''}`;
+
+/** Movilidad: poca o suficiente, dicho igual en el resultado y en los hallazgos. */
+export function movilidadEnPalabras(que, lado, poca) {
+  const pierna = lado === 'izq' ? t('Pierna izquierda') : t('Pierna derecha');
+  if (que === 'tobillo') return poca ? t('{pierna}: el tobillo se dobla poco', { pierna }) : t('{pierna}: el tobillo se dobla bien', { pierna });
+  if (que === 'dobla') return poca ? t('{pierna}: la rodilla se dobla poco', { pierna }) : t('{pierna}: la rodilla se dobla bien', { pierna });
+  if (que === 'recta') return poca ? t('{pierna}: la rodilla no se estira del todo', { pierna }) : t('{pierna}: la rodilla se estira bien', { pierna });
+  return poca ? t('{pierna}: la rodilla sube poco hacia el pecho', { pierna }) : t('{pierna}: la rodilla sube bien hacia el pecho', { pierna });
+}
+export const pocaMovilidad = (que, v) => (que === 'recta' ? v > UMBRALES.movilidad.recta : v < UMBRALES.movilidad[que]);
 
 /** La misma medida dicha en palabras, sin grados. Usa los mismos umbrales que los hallazgos. */
 export function enPalabras(id, m, tipo) {
   const v = m.valor;
+  const [que, lado] = id.split('_');
+  if (que in UMBRALES.movilidad && lado) return movilidadEnPalabras(que, lado, pocaMovilidad(que, v));
   if (id.startsWith('frontal')) {
     const izq = id.endsWith('izq');
     const angulo = v - (m.dePie ?? 0);

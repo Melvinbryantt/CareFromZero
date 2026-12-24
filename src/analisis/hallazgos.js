@@ -2,6 +2,7 @@
 // UMBRALES: puntos de partida elegidos para este proyecto, no límites médicos.
 // Necesitan revisión de fisioterapeutas (ver docs/evidencia.md).
 import { t } from '../idiomas/index.js';
+import { movilidadEnPalabras, pocaMovilidad } from '../datos/medidas.js';
 
 export const UMBRALES = {
   frontalSentadilla: { observar: 8, marcado: 15 }, // cambio entre estar de pie y bajar
@@ -17,6 +18,9 @@ export const UMBRALES = {
   doblaPoco: 40, // al caminar, la rodilla suele doblarse unos 60°
   noEstira: 20,
   ritmoDesigual: 20, // % de diferencia entre pasos
+  // Prudentes: por debajo de lo habitual, porque la cámara se queda corta en los ángulos grandes y se pasa en los pequeños.
+  movilidad: { tobillo: 28, dobla: 95, recta: 18, sube: 85 },
+  entrePiernas: { tobillo: 8, dobla: 15, sube: 15 },
   repite: 0.6, // parte de los pasos o repeticiones en que tiene que verse
 };
 const nivel = (v, u) => (v >= u.marcado ? 'marcado' : v >= u.observar ? 'observar' : null);
@@ -148,6 +152,32 @@ export function buscarHallazgos(resultados, actividades) {
       significa: t('Puede ser una cojera, por dolor o por cuidar una pierna. Con pocos pasos la cámara también se puede equivocar.'),
       hacer: t('Repetir el video con más pasos. Si vuelve a salir o cojeas, que te vea un profesional.'),
     }, d('observar', t('{n}% de diferencia', { n: g(m.ritmo_desigual.valor) }), m.ritmo_desigual.t));
+  }
+
+  for (const act of actividades) {
+    const r = resultados[act.id];
+    if (!r?.valido || act.tipo !== 'movilidad') continue;
+    const DI = {
+      tobillo: { zonas: ['mov_tobillo'], significa: t('Con el tobillo rígido, al agacharte o bajar escaleras la rodilla y el pie tienen que compensar.'), hacer: t('Llevar la rodilla hacia la pared, todos los días y sin dolor. Está en tus ejercicios.') },
+      dobla: { zonas: ['mov_rodilla', 'muslo'], significa: t('Puede ser por dolor, hinchazón o rigidez, o porque el muslo está tenso.'), hacer: t('Deslizar el talón, sin forzar. Si está hinchada o cada vez se dobla menos, que la vea un profesional.') },
+      recta: { zonas: ['mov_rodilla', 'muslo'], significa: t('Una rodilla que no se estira hace trabajar más al muslo al estar de pie y caminar. A veces es solo la postura.'), hacer: t('Apretar el muslo con la pierna estirada. Si tampoco se estira acostado, que la vea un profesional.') },
+      sube: { zonas: ['cadera'], significa: t('Puede ser rigidez o falta de fuerza en la cadera. Una cadera que se mueve poco también puede dar dolor en la rodilla.'), hacer: t('Fortalecer la cadera. Si te duele la ingle al subir la pierna, que te la mire un profesional.') },
+    };
+    const parte = (que, l) => ({ tobillo: 'pies', sube: 'cadera' }[que] ?? `rodilla_${l}`);
+    const detalle = (texto, momento) => ({ actividad: act.id, nivel: 'observar', t: momento, nombre: t(act.nombre), texto });
+    for (const [que, di] of Object.entries(DI)) {
+      const [izq, der] = [r.medidas[`${que}_izq`], r.medidas[`${que}_der`]];
+      const pocas = [['izq', izq], ['der', der]].filter(([, m]) => m && pocaMovilidad(que, m.valor));
+      for (const [l, m] of pocas) {
+        agregar(`${que}_${l}`, { nivel: 'observar', partes: [parte(que, l)], titulo: movilidadEnPalabras(que, l, true), ...di }, detalle(t('unos {n}°', { n: g(m.valor) }), m.t));
+      }
+      const limite = UMBRALES.entrePiernas[que];
+      if (pocas.length || !izq || !der || !limite || Math.abs(izq.valor - der.valor) < limite) continue;
+      const menos = izq.valor < der.valor ? 'izq' : 'der';
+      agregar(`menos_${que}`, { nivel: 'observar', partes: [parte(que, menos)], ...di,
+        titulo: menos === 'izq' ? t('Tu pierna izquierda se mueve menos que la derecha') : t('Tu pierna derecha se mueve menos que la izquierda'),
+      }, detalle(t('izquierda {a}°, derecha {b}°', { a: g(izq.valor), b: g(der.valor) }), r.medidas[`${que}_${menos}`].t));
+    }
   }
 
   // Primero lo que se repite en más videos; después lo más marcado.

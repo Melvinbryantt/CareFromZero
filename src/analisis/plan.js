@@ -33,12 +33,13 @@ export function crearPlan(datos, hallazgos) {
   // La base siempre combina muslo y cadera; lo visto en el video decide qué va primero.
   const zonas = [...new Set([...hallazgos.flatMap((h) => h.zonas), 'muslo', 'cadera'])];
   const puntaje = (e) => e.zonas.reduce((s, z) => s + (zonas.includes(z) ? zonas.length - zonas.indexOf(z) : 0), 0);
-  const elegir = (n) => permitidos.filter((e) => e.nivel === n).sort((a, b) => puntaje(b) - puntaje(a));
+  const elegir = (n) => permitidos.filter((e) => e.nivel === n && !e.movilidad).sort((a, b) => puntaje(b) - puntaje(a));
 
   const ahora = elegir(nivel).slice(0, 4);
   for (const z of ['muslo', 'cadera']) {
     const falta = !ahora.some((e) => e.zonas.includes(z)) && elegir(nivel).find((e) => e.zonas.includes(z));
     if (falta) ahora[ahora.length - 1] = falta;
   }
-  return { bloqueado: false, nivel, ejercicios: ahora, despues: elegir(nivel + 1).slice(0, 3), avisos };
+  const movilidad = permitidos.filter((e) => e.movilidad && zonas.includes(e.zonas[0]));
+  return { bloqueado: false, nivel, ejercicios: [...movilidad, ...ahora], despues: elegir(nivel + 1).slice(0, 3), avisos };
 }

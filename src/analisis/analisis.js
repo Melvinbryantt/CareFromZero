@@ -4,29 +4,38 @@ import {
   P, otro, medio, distancia, mediana, percentil,
   doblez, anguloFrontal, inclinacionTronco, caidaCadera, anchoRelativo,
 } from './geometria.js';
+import { medirMovilidad } from './movilidad.js';
+import { suavizar, sinSaltos } from './filtro.js';
 
 const LADOS = ['izq', 'der'];
 const VISIBLE = 0.5;
 const PIERNA = (l) => [P.cadera[l], P.rodilla[l], P.tobillo[l]];
+
+const CORTE = 4; // Hz: deja pasar el movimiento de caminar y quita el temblor del detector
 
 export function preparar(cuadros, aspecto) {
   const base = cuadros.map((c) => ({
     t: c.t,
     puntos: c.puntos?.map((p) => ({ x: p.x * aspecto, y: p.y, v: p.visibility ?? 1 })) ?? null,
   }));
-  // Promedio con los cuadros vecinos para quitar temblor del detector.
-  return base.map((c, i) => {
-    if (!c.puntos) return c;
-    const cerca = base.slice(Math.max(0, i - 1), i + 2).filter((d) => d.puntos && Math.abs(d.t - c.t) < 0.2);
-    return {
-      t: c.t,
-      puntos: c.puntos.map((p, k) => ({
-        x: cerca.reduce((s, d) => s + d.puntos[k].x, 0) / cerca.length,
-        y: cerca.reduce((s, d) => s + d.puntos[k].y, 0) / cerca.length,
-        v: p.v,
-      })),
-    };
+  // Se limpia cada rato seguido por separado: donde no se vio el cuerpo no se inventa nada.
+  const ratos = [];
+  base.forEach((c, i) => {
+    if (!c.puntos) return;
+    const u = ratos.at(-1);
+    if (u && u.at(-1) === i - 1 && c.t - base[i - 1].t < 0.2) u.push(i); else ratos.push([i]);
   });
+  for (const r of ratos) {
+    if (r.length < 4) continue;
+    const porSegundo = (r.length - 1) / (base[r.at(-1)].t - base[r[0]].t);
+    for (let k = 0; k < base[r[0]].puntos.length; k++) {
+      for (const eje of ['x', 'y']) {
+        const limpio = suavizar(sinSaltos(r.map((i) => base[i].puntos[k][eje]), 0.015), porSegundo, CORTE);
+        r.forEach((i, j) => { base[i].puntos[k][eje] = limpio[j]; });
+      }
+    }
+  }
+  return base;
 }
 
 const seVe = (puntos, indices) => indices.every((i) => puntos[i].v >= VISIBLE);
@@ -100,6 +109,11 @@ export function analizar(cuadros, actividad, aspecto = 1) {
   const ancho = anchoRelativo(conCuerpo.map((c) => c.puntos));
   if (actividad.vista === 'frente' && ancho < 0.55) return invalido('En este video no estás de frente al teléfono. Repítelo mirando justo hacia él, o justo de espaldas.');
   if (actividad.vista === 'lado' && ancho > 0.45) return invalido('En este video no estás de lado al teléfono. Repítelo poniéndote justo de lado.');
+
+  if (actividad.tipo === 'movilidad') {
+    const r = medirMovilidad(conCuerpo, actividad.mide);
+    return r.valido ? { ...r, calidad: conCuerpo.length / todos.length } : r;
+  }
 
   // De lado basta con la pierna que mejor se ve.
   const vis = (l) => mediana(conCuerpo.map((c) => Math.min(...PIERNA(l).map((i) => c.puntos[i].v))));

@@ -10,6 +10,7 @@ Comparación hecha el 24 de diciembre de 2026 con fuentes públicas. No la ha re
 | Pregunta qué actividad cuesta más y la puntúa de 0 a 10 | Sí (nuevo), y se compara en el progreso |
 | Mira caminar, sentadillas y escalones | Sí, con una cámara en 2D |
 | Comprueba si el dolor aparece al hacer el movimiento | Sí (nuevo): se pregunta después de cada video |
+| Mide cuánto se mueven tobillo, rodilla y cadera | Sí (nuevo), con la cámara y comparando las dos piernas. Falla varios grados |
 | Mide la fuerza | Solo la prueba de la silla de 30 segundos (nuevo) |
 | Revisa la cadera y la espalda | No. Solo avisa si también duele la cadera |
 | Toca la rodilla, mueve la rótula, prueba ligamentos y meniscos | **No se puede.** Hace falta una persona entrenada |

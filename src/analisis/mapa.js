@@ -5,6 +5,7 @@ export const ZONAS = ['tronco', 'cadera', ...RODILLAS, 'pies'];
 // La rodilla solo cuenta como mirada con un video de frente: de lado no se ve si se mete o se abre.
 const DE_MEDIDA = (id) => {
   if (id.startsWith('frontal_')) return [`rodilla_${id.slice(8)}`];
+  if (/^(tobillo|sube)_/.test(id)) return [id.startsWith('sube') ? 'cadera' : 'pies'];
   return { balanceo: ['tronco'], inclinacion_fija: ['tronco'], tronco_adelante: ['tronco'], tronco_lado: ['tronco'],
     caida_cadera: ['cadera'], desvio_cadera: ['cadera'], talon: ['pies'], ritmo_desigual: ['pies'] }[id] ?? [];
 };

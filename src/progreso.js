@@ -34,7 +34,10 @@ const abre = (v) => Math.max(0, v);
 const METAS = {
   frontal: [Math.abs, 6], balanceo: [abre, 4], caida_cadera: [abre, 5], desvio_cadera: [Math.abs, 5], tronco_lado: [Math.abs, 5],
   talon: [abre, 4], rodilla_dobla: [(v) => abre(60 - v), 10], rodilla_estira: [abre, 8], ritmo_desigual: [abre, 12],
+  tobillo: [(v) => abre(45 - v), 6], dobla: [(v) => abre(130 - v), 10], recta: [abre, 8], sube: [(v) => abre(120 - v), 10],
 };
+/** Las medidas de cada pierna (frontal_izq, tobillo_der...) comparten meta. */
+const metaDe = (id) => METAS[id] ?? METAS[id?.replace(/_(izq|der)$/, '')];
 
 /** De los resultados a números sueltos: { 'caminar_lado/rodilla_dobla/izq': 52 } */
 export function medidasParaGuardar(resultados) {
@@ -42,7 +45,7 @@ export function medidasParaGuardar(resultados) {
   for (const [act, x] of Object.entries(resultados)) {
     if (!x?.valido) continue;
     for (const [id, m] of Object.entries(x.medidas)) {
-      if (!METAS[id.startsWith('frontal') ? 'frontal' : id]) continue;
+      if (!metaDe(id)) continue;
       // En sentadilla, abrir las rodillas es normal.
       const v = m.valor - (m.dePie ?? 0);
       r[[act, id, m.lado].filter(Boolean).join('/')] = Math.round((act.startsWith('sentadilla') && id.startsWith('frontal') ? abre(v) : v) * 10) / 10;
@@ -56,7 +59,7 @@ export function cambios(lista) {
   const claves = [...new Set(lista.flatMap((e) => Object.keys(e.medidas ?? {})))];
   return claves.flatMap((k) => {
     const [act, id, lado] = k.split('/');
-    const meta = METAS[id?.startsWith('frontal') ? 'frontal' : id];
+    const meta = metaDe(id);
     const con = lista.map((e) => e.medidas?.[k]).filter(Number.isFinite);
     if (!meta || con.length < 2) return [];
     const [falta, margen] = meta;

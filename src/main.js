@@ -1,5 +1,6 @@
 import '@fontsource-variable/figtree';
 import { t, idioma, ponerIdioma, IDIOMAS } from './idiomas/index.js';
+import { curva } from './analisis/curva.js';
 import { ACTIVIDADES } from './datos/actividades.js';
 import { EJERCICIOS } from './datos/ejercicios.js';
 import { ALERTAS } from './datos/seguridad.js';
@@ -383,9 +384,21 @@ async function tapar(i) {
 
 function videos() {
   const listos = Object.values(estado.resultados).filter((r) => r.valido).length;
-  const contado = (a, n) => (a.tipo === 'pasos' ? t('Listo. Vi {n} pasos.', { n }) : n === 1 ? t('Listo. Vi 1 sentadilla.') : t('Listo. Vi {n} sentadillas.', { n }));
+  const contado = (a, n) => (a.tipo === 'movilidad' ? t('Listo. Vi el movimiento {n} veces.', { n }) : a.tipo === 'pasos' ? t('Listo. Vi {n} pasos.', { n }) : n === 1 ? t('Listo. Vi 1 sentadilla.') : t('Listo. Vi {n} sentadillas.', { n }));
   // Sin la prueba de la silla si puede hacerle daño.
   const conSilla = estado.datos.dolor < 7 && !estado.datos.evitar.includes('sentadilla') && !estado.datos.consulta.pasa?.includes('falla');
+  const puede = estado.datos.dolor < 7 && !estado.datos.consulta.pasa?.includes('falla');
+  const deMovilidad = puede ? ACTIVIDADES.filter((a) => a.tipo === 'movilidad' && !a.evita.some((e) => estado.datos.evitar.includes(e))) : [];
+  const seccion = (a) => {
+    const r = estado.resultados[a.id];
+    return `<section class="prueba"><div>${dibujoGrabacion(a.id, t('Así tienes que verte en la pantalla'))}</div><div>
+      <h2>${t(a.nombre)}</h2>
+      ${r ? `<p class="estado ${r.valido ? 'bien' : 'mal'}">${r.valido ? contado(a, r.repeticiones) : t(r.motivo)}</p>` : ''}
+      ${r?.falta ? `<p>${r.falta === 'izq' ? t('Me faltó ver la pierna izquierda. Para comparar, repite el video dándote la vuelta.') : t('Me faltó ver la pierna derecha. Para comparar, repite el video dándote la vuelta.')}</p>` : ''}
+      ${r?.valido ? `<fieldset class="dolio"><legend>${t('¿Te dolió al hacerlo?')}</legend>${elegir(`dolio_${a.id}`, DOLIO.map((o) => [o.id, t(o.texto)]), estado.datos.dolioAl[a.id])}</fieldset>` : ''}
+      <ol>${a.pasos.map((p) => `<li>${t(p)}</li>`).join('')}</ol>
+      ${botonesVideo(a.id)}</div></section>`;
+  };
   pantalla(`
     <h1>${t('Ahora, tus videos')}</h1>
     <p>${t('Con uno ya tienes resultado. Si puedes hacer solo uno, haz el primero.')}</p>
@@ -399,15 +412,8 @@ function videos() {
       <ol>${guionTodo()}</ol>
       ${botonesVideo('todo')}</section>
     <h2>${t('O un video por movimiento')}</h2>
-    ${ACTIVIDADES.map((a) => {
-      const r = estado.resultados[a.id];
-      return `<section class="prueba"><div>${dibujoGrabacion(a.id, t('Así tienes que verte en la pantalla'))}</div><div>
-        <h2>${t(a.nombre)}</h2>
-        ${r ? `<p class="estado ${r.valido ? 'bien' : 'mal'}">${r.valido ? contado(a, r.repeticiones) : t(r.motivo)}</p>` : ''}
-        ${r?.valido ? `<fieldset class="dolio"><legend>${t('¿Te dolió al hacerlo?')}</legend>${elegir(`dolio_${a.id}`, DOLIO.map((o) => [o.id, t(o.texto)]), estado.datos.dolioAl[a.id])}</fieldset>` : ''}
-        <ol>${a.pasos.map((p) => `<li>${t(p)}</li>`).join('')}</ol>
-        ${botonesVideo(a.id)}</div></section>`;
-    }).join('')}
+    ${ACTIVIDADES.filter((a) => a.tipo !== 'movilidad').map(seccion).join('')}
+    ${deMovilidad.length ? `<h2>${t('Pruebas de movilidad')}</h2><p>${t('Miden cuánto se doblan tu tobillo, tu rodilla y tu cadera, y si una pierna llega menos que la otra. Van en videos aparte.')}</p>${deMovilidad.map(seccion).join('')}` : ''}
     ${conSilla ? `<section class="prueba"><div>${dibujoEjercicio('silla', '')}</div><div><h2>${t('La prueba de la silla')} <small>${t('(opcional)')}</small></h2>
       ${Number.isFinite(estado.datos.silla) ? `<p class="estado bien">${t('Te levantaste {n} veces.', { n: estado.datos.silla })}</p>` : ''}
       <p>${t('Cuántas veces te levantas de una silla en 30 segundos. Es una prueba de fuerza que usan los fisioterapeutas. No hace falta video.')}</p>
@@ -441,7 +447,7 @@ async function grabar(id, usar) {
     try {
       let bien = 0; let dicho = null; let cuando = 0; let igual = 0; let anterior = null;
       while (camara === mia && !saltar.ya) {
-        const estadoAhora = encuadre(detector.mirar($('#vivo')), !act || act.tipo === 'sentadilla');
+        const estadoAhora = encuadre(detector.mirar($('#vivo')), !act || act.tipo !== 'pasos');
         bien = estadoAhora === 'bien' ? bien + 1 : 0;
         igual = estadoAhora === anterior ? igual + 1 : 0;
         anterior = estadoAhora;
@@ -487,7 +493,7 @@ async function grabar(id, usar) {
         $('#saltar').hidden = true;
         if (!visto) $('#aviso').textContent = t('Ponte en tu sitio. Suena un pitido al empezar y otro al terminar.');
         let toca = 0;
-        const archivo = await mia.grabar({ espera: visto && !saltar.ya ? 5 : 10, maximo: act ? 30 : escalera ? MAX_TODO : FIN_SIN_ESCALERA, cuenta: poner,
+        const archivo = await mia.grabar({ espera: visto && !saltar.ya ? 5 : 10, maximo: act ? act.segundos ?? 30 : escalera ? MAX_TODO : FIN_SIN_ESCALERA, cuenta: poner,
           alEmpezar: () => { $('#parar').hidden = false; $('#parar').focus(); },
           alSegundo: (s) => {
             if (camara !== mia || !guion[toca] || s < guion[toca].s) return;
@@ -575,7 +581,7 @@ async function reconocido(video, { partes, motivos }) {
         estado.videos[id]?.cerrar();
         estado.resultados[id] = p.resultado;
         delete estado.datos.dolioAl[id];
-        estado.videos[id] = { foto: video.foto, hoja: (ts) => video.hoja(ts, [p.desde, p.hasta]), cerrar: () => { if (!--quedan) video.cerrar(); } };
+        estado.videos[id] = { foto: video.foto, cuadros: video.cuadros, aspecto: video.aspecto, ver: (l, o) => video.ver(l, { ...o, desde: p.desde, hasta: p.hasta }), desde: p.desde, hasta: p.hasta, hoja: (ts) => video.hoja(ts, [p.desde, p.hasta]), cerrar: () => { if (!--quedan) video.cerrar(); } };
       }
       videos();
     },
@@ -602,7 +608,7 @@ async function leer(archivo, maximo) {
 }
 
 async function procesar(act, archivo) {
-  const video = await leer(archivo);
+  const video = await leer(archivo, act.segundos);
   if (!video) return;
   const r = analizar(video.cuadros, act, video.aspecto);
   estado.videos[act.id]?.cerrar();
@@ -686,7 +692,7 @@ async function resultado() {
       <img class="foto" data-h="${i}" alt="${h.titulo}" hidden>
       <h3>${t('Qué significa')}</h3><p>${h.significa}</p><h3>${t('Qué ayuda')}</h3><p>${h.hacer}</p></article>`).join('')}
     <h2>${t('Lo que miré en cada video')}</h2>
-    ${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul class="visto">${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${enPalabras(k, m, a.tipo)}.</li>`).join('')}</ul>`).join('')}
+    ${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul class="visto">${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${enPalabras(k, m, a.tipo)}.</li>`).join('')}</ul><p class="noimprimir"><button class="segundo" data-ver="${a.id}">${t('Ver mi movimiento')}</button></p>`).join('')}
     ${Number.isFinite(d.silla) ? `<h3>${t('La prueba de la silla')}</h3><p>${t('Te levantaste {n} veces.', { n: d.silla })} ${sillaBaja(d.edad, d.silla) ? t('Es poco para tu edad y puede subir el riesgo de caerte. Coméntaselo a un profesional.') : t('Repítela en unas semanas para ver si ganas fuerza.')}</p>` : ''}
     <p><button class="enlace" data-ir="tecnico">${t('¿Cómo lo sabe? Ver los números y cómo funciona')}</button></p>
     <h2 class="titular">${t('Tus ejercicios')}</h2>
@@ -723,10 +729,54 @@ async function resultado() {
       atras: videos,
     } });
 
+  app.querySelectorAll('[data-ver]').forEach((b) => { b.onclick = () => movimiento(b.dataset.ver); });
   for (const img of app.querySelectorAll('.foto[data-h]')) {
+    if (!img.isConnected) return; // el video se está usando en otra pantalla
     const x = hallazgos[img.dataset.h].detalles[0];
     try { img.src = await estado.videos[x.actividad].foto(x.t); img.hidden = false; } catch (e) { console.warn('Sin foto', e); }
   }
+}
+
+/** El video con el esqueleto, el ángulo de cada articulación y su gráfica. */
+function movimiento(id) {
+  const act = ACTIVIDADES.find((a) => a.id === id);
+  const video = estado.videos[id];
+  const [desde, hasta] = [video.desde ?? 0, Math.min(video.hasta ?? Infinity, video.cuadros.at(-1).t)];
+  const datos = curva(video.cuadros, act.vista, video.aspecto);
+  const deFrente = act.vista === 'frente';
+  const clave = deFrente ? 'desvio' : act.mide ?? 'rodilla';
+  const cerca = (s) => datos[Math.max(0, Math.min(datos.length - 1, Math.round(s * 15)))].angulos;
+  // De frente van las dos rodillas; de lado, la pierna que se ve en cada momento.
+  const serie = (l) => datos.filter((c) => c.t >= desde && c.t <= hasta).map((c) => ({ t: c.t, v: c.angulos.find((a) => a.clave === clave && a.lado === l)?.v }));
+  const series = ['izq', 'der'].map((l) => ({ l, puntos: serie(l) })).filter((x) => x.puntos.some((p) => p.v != null));
+  const todos = series.flatMap((x) => x.puntos.map((p) => p.v)).filter((v) => v != null);
+  const [bajo, alto] = deFrente ? [-30, 30] : [0, Math.max(60, Math.ceil(Math.max(0, ...todos) / 30) * 30)];
+  const x = (s) => 44 + ((s - desde) / (hasta - desde || 1)) * 430;
+  const y = (v) => 150 - ((Math.max(bajo, Math.min(alto, v)) - bajo) / (alto - bajo)) * 134;
+  const trazo = (puntos) => { let sigue = false; return puntos.map((p) => { if (p.v == null) { sigue = false; return ''; } const c = `${sigue ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`; sigue = true; return c; }).join(' '); };
+  const que = { desvio: t('Cuánto se va cada rodilla hacia adentro (arriba) o hacia afuera (abajo)'), rodilla: t('Cuánto doblas la rodilla'), tobillo: t('Cuánto doblas el tobillo'), cadera: t('Cuánto doblas la cadera') }[clave];
+  pantalla(`<h1>${t('Tu movimiento')}</h1><p>${t(act.nombre)}. ${deFrente ? t('0° es la pierna recta. Fíjate en la pierna que tiene el peso: la que está en el aire no cuenta.') : t('0° es la pierna recta. Cuanto más alto el número, más doblas.')}</p>
+    <canvas id="ver" role="img" aria-label="${t('Tu video con las líneas del cuerpo dibujadas')}"></canvas>
+    <input id="momento" type="range" min="${desde}" max="${hasta}" step="any" value="${desde}" aria-label="${t('Momento del video')}">
+    <div class="fila"><button data-ir="andar" id="andar">${t('Reproducir')}</button><label class="opcion"><input type="checkbox" id="lento" checked><span>${t('Más despacio')}</span></label></div>
+    <h2>${que}</h2>
+    <svg class="grafica curva" viewBox="0 0 490 172" role="img" aria-label="${que}">${[bajo, (bajo + alto) / 2, alto].map((n) => `<line x1="44" x2="474" y1="${y(n)}" y2="${y(n)}"/><text x="38" y="${y(n) + 5}" text-anchor="end">${n}°</text>`).join('')}
+      ${series.map((s) => `<path class="c-${s.l}" d="${trazo(s.puntos)}"/>`).join('')}<line id="ahora" class="ahora" x1="44" x2="44" y1="10" y2="156"/></svg>
+    <p class="leyenda">${series.map((s) => `<span class="c-${s.l}">${s.l === 'izq' ? t('Pierna izquierda') : t('Pierna derecha')}</span>`).join('')}</p>
+    <p class="nota">${t('La cámara puede fallar varios grados. Sirve para ver la forma del movimiento y compararte contigo, no como medida exacta.')}</p>
+    <div class="fila"><button class="segundo" data-ir="atras">${t('Volver a mi resultado')}</button></div>`, { volver: () => { visor.parar(); movimiento(id); }, acciones: {
+    andar: () => visor.andar($('#lento').checked ? 0.5 : 1).catch((e) => console.warn('No se pudo reproducir', e)),
+    atras() { visor.parar(); resultado(); },
+  } });
+  const visor = video.ver($('#ver'), { desde, hasta,
+    etiquetas: (s) => cerca(s).map((a) => ({ punto: a.punto, texto: `${Math.round(a.v)}°` })),
+    alCambiar(s, andando) {
+      if (!$('#ahora')) return;
+      $('#momento').value = s; $('#andar').textContent = andando ? t('Pausa') : t('Reproducir');
+      $('#ahora').setAttribute('x1', x(s)); $('#ahora').setAttribute('x2', x(s));
+    } });
+  $('#momento').oninput = (e) => visor.ir(Number(e.target.value));
+  visor.ir(estado.resultados[id].medidas[Object.keys(estado.resultados[id].medidas)[0]].t);
 }
 
 /** Para personas técnicas: cómo se mide, con los números de sus videos si los hay. */
@@ -736,8 +786,8 @@ function tecnico(regreso) {
     <h1>${t('Cómo funciona por dentro')}</h1>
     <p>${t('Esta parte es para personas técnicas y profesionales. No hace falta leerla para usar la página.')}</p>
     <h2>${t('Del video a los puntos')}</h2>
-    <p>${t('El navegador toma 15 imágenes por segundo, hasta 30 segundos (120 si es un solo video con todo). En cada una, el modelo MediaPipe Pose Landmarker (full) busca 33 puntos del cuerpo. Todo corre en tu equipo con WebAssembly; de fuera solo se descarga el modelo.')}</p>
-    <p>${t('Se usan hombros, caderas, rodillas y tobillos. Cada punto se promedia con la imagen anterior y la siguiente para quitar el temblor.')}</p>
+    <p>${t('El navegador toma 15 imágenes por segundo, hasta 30 segundos (50 en las pruebas de movilidad, 120 si es un solo video con todo). En cada una, el modelo MediaPipe Pose Landmarker busca 33 puntos del cuerpo: la versión más precisa (heavy, 30 MB), o la normal (full, 9 MB) si tu conexión es lenta, ahorras datos o tu equipo tiene poca memoria. Todo corre en tu equipo con WebAssembly; de fuera solo se descarga el modelo.')}</p>
+    <p>${t('Se usan sobre todo hombros, caderas, rodillas, tobillos y pies. Antes de medir se quitan los saltos sueltos (filtro de Hampel) y el temblor (Butterworth de ida y vuelta a 4 Hz), que recorta menos el movimiento que un promedio.')}</p>
     <h2>${t('Qué quiere decir el signo del desvío de rodilla')}</h2>
     ${dibujoAngulos([t('Adentro'), t('Recta'), t('Afuera')])}
     <p>${t('Se mide el ángulo entre cadera, rodilla y tobillo visto de frente. 0° es una línea recta. Un número positivo es rodilla hacia adentro y uno negativo, hacia afuera. Entre -10° y 10° al caminar no se marca nada: -1° es prácticamente recta.')}</p>
@@ -745,6 +795,7 @@ function tecnico(regreso) {
     <ul><li>${t('Al caminar y en escaleras: cuando un tobillo está quieto y el otro avanza, es decir, con el peso en una sola pierna.')}</li>
       <li>${t('En sentadillas: a media bajada, comparado con estar de pie. Más abajo el ángulo en 2D engaña.')}</li>
       <li>${t('Al caminar de lado: solo la pierna que queda más cerca del teléfono. Para mirar la otra, camina en sentido contrario.')}</li>
+      <li>${t('Movilidad: la mediana de las 3 veces que más se movió cada pierna, siempre la más cercana al teléfono. En el tobillo solo cuenta con el talón en el suelo, y al darte la vuelta se cancela un teléfono torcido.')}</li>
       <li>${t('Cada paso o sentadilla se mide por separado. Algo se señala solo si aparece en al menos 6 de cada 10.')}</li>
       <li>${t('En un solo video con todo: los pies quietos y la cadera bajando son una sentadilla; un pie quieto y el otro avanzando, un paso. La escalera se distingue porque la cadera sube o baja en la imagen, y puede confundirse con caminar.')}</li>
       <li>${t('El balanceo compara los dos lados, y así un teléfono torcido se cancela.')}</li></ul>

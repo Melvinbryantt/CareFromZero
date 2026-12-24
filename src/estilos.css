@@ -161,3 +161,6 @@ h2 small { font-weight: 400; font-size: 16px; color: var(--suave); }
 [hidden] { display: none !important; }
 #letrero { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 14px 16px; background: rgb(16 21 28 / .78); color: #fff; font-size: clamp(24px, 6vw, 44px); font-weight: 700; line-height: 1.15; } #letrero:empty { display: none; }
 .reloj { font-size: clamp(64px, 20vw, 140px); font-weight: 800; line-height: 1; margin: 12px 0; } .reloj:empty { display: none; } .dolio { margin: 12px 0; }
+.curva path { fill: none; stroke-width: 3; stroke-linejoin: round; } .curva path.c-izq { stroke: var(--azulfuerte); } .curva path.c-der { stroke: var(--rosa); }
+.curva .ahora { stroke: var(--tinta, #10151c); stroke-width: 2; }
+.leyenda { display: flex; gap: 24px; font-weight: 700; } .leyenda span::before { content: ''; display: inline-block; width: 22px; height: 4px; border-radius: 2px; margin-right: 8px; vertical-align: middle; } .leyenda .c-izq::before { background: var(--azulfuerte); } .leyenda .c-der::before { background: var(--rosa); }
