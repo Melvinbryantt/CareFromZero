@@ -6,6 +6,8 @@
 - **La lesión y el dolor no siempre coinciden.** En 56 adultos jóvenes con dolor de rodilla, la gravedad de la condromalacia vista por artroscopia no se asoció con los síntomas ([Pihlajamäki 2010](https://pubmed.ncbi.nlm.nih.gov/20360517/)).
 - **Señales de alarma.** Parten de las páginas del sistema de salud británico sobre [dolor de rodilla](https://www.nhs.uk/symptoms/knee-pain/) y [dolor articular](https://www.nhs.uk/symptoms/joint-pain/). La de la pantorrilla (posible trombo) y la de fuerza o sensibilidad son criterio general y necesitan revisión.
 
+- **La rodilla que se mete hacia adentro no predice por sí sola el dolor.** Lo dice la misma guía de 2019 ([resumen en AFP](https://www.aafp.org/pubs/afp/issues/2020/1001/p442.html)). Por eso se cuenta como pista, no como causa.
+
 ## Límites de medir con una cámara
 
 - Al comparar MediaPipe con un laboratorio 3D en caídas a una pierna (15 personas), el valor absoluto salió casi 19° más alto, pero el cambio respecto a un punto inicial sí fue fiable ([Heliyon 2024](https://doaj.org/article/2d283f6411874c82988f54dd2e60829f)). Por eso en la sentadilla contamos el cambio entre estar de pie y bajar. **Al caminar y en escaleras no tenemos ese punto de comparación, así que esas medidas son las menos fiables.**
@@ -18,6 +20,6 @@
 
 ## Decisiones nuestras, sin validar
 
-Los umbrales (`UMBRALES` en `hallazgos.js`), el punto de media bajada, exigir que algo salga en 6 de cada 10 pasos, las dosis, la regla de 3 de 10 de dolor, el corte de IMC 30, el de 65 años y el plazo de 6 semanas. En el progreso, los 2 puntos de dolor y los márgenes de cada medida (`METAS` en `progreso.js`). En un solo video, las reglas para distinguir caminar, sentadilla y escalera (`partes.js`). Son puntos de partida prudentes que un profesional debe revisar.
+Los umbrales (`UMBRALES` en `hallazgos.js`), el punto de media bajada, exigir que algo salga en 6 de cada 10 pasos, las dosis, la regla de 3 de 10 de dolor, el corte de IMC 30, el de 65 años y el plazo de 6 semanas. En el progreso, los 2 puntos de dolor y los márgenes de cada medida (`METAS` en `progreso.js`). En un solo video, las reglas para distinguir caminar, sentadilla y escalera (`partes.js`). En la consulta, qué respuestas empiezan el plan más suave y los 3 puntos que cuentan como cambio en la prueba de la silla y en lo que más cuesta. Son puntos de partida prudentes que un profesional debe revisar.
 
 Las fuentes se consultaron por resúmenes y buscadores, no leyendo cada artículo completo. Quien colabore debería comprobarlas.

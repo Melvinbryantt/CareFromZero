@@ -1,5 +1,5 @@
 // El progreso es lo único que se guarda, y solo si la persona pulsa el botón. Se queda en este navegador:
-// fecha, dolor y medidas. Nunca videos, fotos, edad, peso ni diagnósticos.
+// fecha, dolor, medidas y las pruebas (silla, y cuánto puede con lo que más le cuesta). Nunca videos, fotos, edad, peso ni diagnósticos.
 const CLAVE = 'carefromzero-progreso';
 const dia = (f) => Date.parse(`${f}T12:00:00Z`) / 864e5;
 
@@ -13,9 +13,9 @@ export function leerProgreso(caja = globalThis.localStorage) {
 }
 
 /** Una anotación por día: la nueva cambia el dolor y añade o actualiza lo medido. */
-export function anotar(lista, { fecha, dolor, medidas = {} }) {
+export function anotar(lista, { fecha, dolor, medidas = {}, ...pruebas }) {
   const antes = lista.find((e) => e.fecha === fecha);
-  return [...lista.filter((e) => e !== antes), { fecha, dolor, medidas: { ...antes?.medidas, ...medidas } }]
+  return [...lista.filter((e) => e !== antes), { ...antes, ...Object.fromEntries(Object.entries(pruebas).filter(([, v]) => v != null)), fecha, dolor, medidas: { ...antes?.medidas, ...medidas } }]
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 /** → false si el navegador no deja guardar */
@@ -63,6 +63,18 @@ export function cambios(lista) {
     const d = falta(con.at(-1)) - falta(con[0]);
     return [{ act, id, lado, cambio: d <= -margen ? 'mejor' : d >= margen ? 'peor' : 'igual' }];
   });
+}
+
+/** Pruebas que hace la persona. Tres veces más en la silla, o 3 puntos más, cuentan como cambio. */
+export function cambiosPruebas(lista) {
+  const mirar = (id, valores) => {
+    if (valores.length < 2) return [];
+    const [antes, ahora] = [valores[0], valores.at(-1)];
+    return [{ id, antes, ahora, cambio: ahora - antes >= 3 ? 'mejor' : ahora - antes <= -3 ? 'peor' : 'igual' }];
+  };
+  const tarea = lista.findLast((e) => e.tarea)?.tarea; // solo se compara la misma tarea
+  return [...mirar('silla', lista.map((e) => e.silla).filter(Number.isFinite)),
+    ...mirar('puede', lista.filter((e) => e.tarea === tarea).map((e) => e.puede).filter(Number.isFinite)).map((c) => ({ ...c, tarea }))];
 }
 
 /** Cómo va el dolor. Menos de 2 puntos no se cuenta como cambio. */

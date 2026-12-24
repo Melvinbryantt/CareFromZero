@@ -2,6 +2,7 @@
 // Aquí no se envía nada: solo se arma el texto y el archivo.
 import { ACTIVIDADES } from '../datos/actividades.js';
 import { DIAGNOSTICOS, EVITAR } from '../datos/diagnosticos.js';
+import { resumenConsulta, DOLIO } from '../datos/consulta.js';
 import { t } from '../idiomas/index.js';
 import { verPeso, verAltura } from '../datos/unidades.js';
 import { verMedida, enPalabras } from '../datos/medidas.js';
@@ -26,6 +27,10 @@ export function textoDelCaso({ datos, resultados, hallazgos, plan }, { salud }) 
     p.push(`${t('Edad')}: ${datos.edad}. ${t('Peso')}: ${datos.peso ? verPeso(datos.peso, datos.unidadPeso) : t('no lo dijo')}. ${t('Altura')}: ${datos.estatura ? verAltura(datos.estatura, datos.unidadAltura) : t('no lo dijo')}. ${t('Dolor de 0 a 10')}: ${datos.dolor}.`,
       `${t('Diagnóstico médico')}: ${nombres(DIAGNOSTICOS, datos.diagnosticos)}.`,
       `${t('Prohibido por su médico')}: ${nombres(EVITAR, datos.evitar)}.`);
+    p.push(...resumenConsulta(datos).map(([k, v]) => `${k}: ${v}.`));
+    if (Number.isFinite(datos.silla)) p.push(`${t('Veces que se levanta de una silla en 30 segundos')}: ${datos.silla}.`);
+    const dolio = ACTIVIDADES.filter((a) => datos.dolioAl?.[a.id]).map((a) => `${t(a.nombre)}: ${t(DOLIO.find((x) => x.id === datos.dolioAl[a.id]).texto)}`);
+    if (dolio.length) p.push(`${t('¿Le dolió al hacerlo?')} ${dolio.join('; ')}.`);
     if (datos.notas) p.push(`${t('Lo que escribió la persona')}: """${datos.notas}"""`);
   } else {
     p.push(t('Prefirió no compartir sus datos de salud. Pregúntale lo que necesites para recomendar con seguridad.'));

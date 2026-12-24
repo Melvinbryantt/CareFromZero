@@ -153,10 +153,11 @@ h2 small { font-weight: 400; font-size: 16px; color: var(--suave); }
 @media (max-width: 560px) { .mapa { grid-template-columns: 1fr; } .cuerpo { max-height: 300px; } }
 .todo { background: var(--azulclaro); border-radius: 20px; padding: 24px; margin: 28px 0; } .todo h2 { margin-top: 0; } .todo ol { padding-left: 1.3em; } .todo li { margin: 6px 0; } .todo .fila { margin-top: 16px; }
 .camara { position: relative; background: #10151c; border-radius: 14px; overflow: hidden; min-height: 200px; margin: 16px 0; } .camara video { display: block; width: 100%; max-height: 62vh; object-fit: contain; } .espejo { transform: scaleX(-1); }
-#cuenta { position: absolute; top: 12px; left: 16px; margin: 0; color: #fff; font-size: clamp(56px, 16vw, 130px); font-weight: 800; line-height: 1; text-shadow: 0 0 12px #000; }
+.camara #cuenta { position: absolute; top: 12px; left: 16px; margin: 0; color: #fff; font-size: clamp(56px, 16vw, 130px); font-weight: 800; line-height: 1; text-shadow: 0 0 12px #000; }
 .parte { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: center; border-bottom: 1px solid var(--linea); padding: 12px 0; } .parte .foto { max-height: 220px; margin: 0; } .parte .campo { grid-column: 2; }
 @media (max-width: 560px) { .parte { grid-template-columns: 110px 1fr; } }
 .grafica { display: block; width: 100%; height: auto; margin: 12px 0; } .grafica line { stroke: var(--linea); } .grafica text { fill: currentColor; font-size: 14px; } .grafica polyline { fill: none; stroke: var(--azulfuerte); stroke-width: 4; stroke-linejoin: round; } .grafica circle { fill: var(--azulfuerte); stroke: #fff; stroke-width: 2; }
 .cambios { list-style: none; padding: 0; } .cambios li { padding: 10px 0 10px 14px; border-left: 5px solid #6b7683; margin: 8px 0; } .cambios strong { display: block; } .cambios small { display: block; } .cambios .mejor { border-color: var(--azulfuerte); } .cambios .peor { border-color: var(--rosa); }
 [hidden] { display: none !important; }
 #letrero { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 14px 16px; background: rgb(16 21 28 / .78); color: #fff; font-size: clamp(24px, 6vw, 44px); font-weight: 700; line-height: 1.15; } #letrero:empty { display: none; }
+.reloj { font-size: clamp(64px, 20vw, 140px); font-weight: 800; line-height: 1; margin: 12px 0; } .reloj:empty { display: none; } .dolio { margin: 12px 0; }

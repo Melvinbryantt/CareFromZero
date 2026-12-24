@@ -8,6 +8,7 @@ import { DIAGNOSTICOS, EVITAR } from '../src/datos/diagnosticos.js';
 import { EJERCICIOS } from '../src/datos/ejercicios.js';
 import { GUION_TODO, VOZ_TODO, VOZ_ESCALERA } from '../src/datos/guion.js';
 import { MEDIDAS } from '../src/datos/medidas.js';
+import * as consulta from '../src/datos/consulta.js';
 import { REGLAS_IA } from '../src/ia/caso.js';
 import { dibujoEjercicio, dibujoGrabacion } from '../src/dibujos.js';
 import { numero, aKilos, deKilos, metrosACm, piesACm, verAltura } from '../src/datos/unidades.js';
@@ -18,6 +19,7 @@ const claves = new Set([
   ...[...codigo.matchAll(/\b(?:t|invalido)\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]),
   ...ACTIVIDADES.flatMap((a) => [a.nombre, ...a.pasos]), ...[...ALERTAS, ...EVITAR, ...DIAGNOSTICOS].map((x) => x.texto),
   ...DIAGNOSTICOS.map((x) => x.aviso), ...EJERCICIOS.flatMap((e) => [e.nombre, e.dosis, e.como]),
+  ...Object.values(consulta).filter(Array.isArray).flat().map((x) => x.texto),
   ...GUION_TODO, ...VOZ_TODO.map((x) => x.texto), VOZ_ESCALERA.texto,
   ...Object.values(MEDIDAS).flat().filter((x) => /[a-z]{3}/i.test(x)), REGLAS_IA,
 ]);

@@ -3,6 +3,7 @@ import { t, idioma, ponerIdioma, IDIOMAS } from './idiomas/index.js';
 import { ACTIVIDADES } from './datos/actividades.js';
 import { EJERCICIOS } from './datos/ejercicios.js';
 import { ALERTAS } from './datos/seguridad.js';
+import { LADO, INICIO, TIEMPO, DONDE, CUANDO, PASA, TAREAS, DOLIO, leerConsulta, resumenConsulta, sillaBaja } from './datos/consulta.js';
 import { DIAGNOSTICOS, EVITAR } from './datos/diagnosticos.js';
 import { MEDIDAS, verMedida, enPalabras } from './datos/medidas.js';
 import { numero, aKilos, deKilos, metrosACm, piesACm, cmAPies, verPeso, verAltura } from './datos/unidades.js';
@@ -13,7 +14,7 @@ import { resumirInforme, pistasDelInforme } from './informe/texto.js';
 import { GUION_TODO, VOZ_TODO, VOZ_ESCALERA, FIN_SIN_ESCALERA, vozDe } from './datos/guion.js';
 import { leerVideo, detectorEnVivo, MAX_TODO } from './pose.js';
 import { decir, callar, hayVoz } from './voz.js';
-import { leerProgreso, guardarProgreso, borrarProgreso, anotar, medidasParaGuardar, cambios, dolorAhora, serieDolor, hoy } from './progreso.js';
+import { leerProgreso, guardarProgreso, borrarProgreso, anotar, medidasParaGuardar, cambios, cambiosPruebas, dolorAhora, serieDolor, hoy } from './progreso.js';
 import { encuadre } from './analisis/encuadre.js';
 import { grabarConCamara, hayCamara } from './camara.js';
 import { analizar } from './analisis/analisis.js';
@@ -23,12 +24,12 @@ import { mapaDelCuerpo } from './analisis/mapa.js';
 import { crearPlan } from './analisis/plan.js';
 
 // Todo vive en la memoria de esta pestaña y se borra al cerrarla. La única excepción es progreso.js.
-const estado = { datos: { alertas: [], diagnosticos: [], evitar: [], dolor: 3, imagenes: [], pistas: {} }, resultados: {}, videos: {} };
+const estado = { datos: { alertas: [], diagnosticos: [], evitar: [], consulta: {}, dolioAl: {}, dolor: 3, imagenes: [], pistas: {} }, resultados: {}, videos: {} };
 const app = document.querySelector('#app');
 const $ = (s) => app.querySelector(s);
 const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const PASOS = 5;
+const PASOS = 6;
 let guardarPantalla = null; // guarda lo escrito si se cambia de idioma a mitad de una pantalla
 let pantallaActual = null;
 
@@ -196,7 +197,7 @@ function cuerpo() {
       if ($('#peso').value.trim() && !(d.peso >= 20 && d.peso <= 350)) return error(t('Revisa tu peso y si elegiste libras o kilos.'), '#peso');
       const escrita = ['#metros', '#pies', '#pulgadas'].some((s) => $(s)?.value.trim());
       if (escrita && !(d.estatura >= 80 && d.estatura <= 230)) return error(t('Revisa tu altura y si elegiste pies o metros.'), d.unidadAltura === 'm' ? '#metros' : '#pies');
-      return diagnostico();
+      return consulta();
     },
   } });
   $('#dolor').oninput = (e) => { $('#n').value = e.target.value; };
@@ -208,6 +209,82 @@ function cuerpo() {
     cuerpo();
     $(`[name=${name}][value=${value}]`).focus();
   };
+}
+
+/** Las preguntas de un fisioterapeuta. Todas se pueden saltar. */
+function consulta() {
+  const d = estado.datos; const c = d.consulta;
+  c.puede ??= 5;
+  const guardar = () => { d.consulta = { lado: elegido('lado'), inicio: elegido('inicio'), tiempo: elegido('tiempo'), donde: marcadas('donde'), cuando: marcadas('cuando'), pasa: marcadas('pasa'),
+    tarea: $('#tarea').value || null, puede: Number($('#puede').value) }; };
+  const una = (nombre, titulo, lista) => `<fieldset><legend>${titulo}</legend>${elegir(nombre, lista.map((o) => [o.id, t(o.texto)]), c[nombre])}</fieldset>`;
+  const varias = (nombre, titulo, lista) => `<h2>${titulo}</h2>${casillas(nombre, lista, c[nombre] ?? [])}`;
+  pantalla(`
+    <h1>${t('Lo que te preguntaría un fisioterapeuta')}</h1>
+    <p>${t('Contesta lo que sepas y sáltate lo demás. Con esto elijo mejor tus ejercicios y te aviso de lo que conviene revisar.')}</p>
+    ${una('lado', t('¿Qué rodilla te duele más?'), LADO)}
+    ${varias('donde', t('¿Dónde te duele?'), DONDE)}
+    ${una('inicio', t('¿Cómo empezó?'), INICIO)}
+    ${una('tiempo', t('¿Desde hace cuánto?'), TIEMPO)}
+    ${varias('cuando', t('¿Cuándo te duele?'), CUANDO)}
+    ${varias('pasa', t('¿Te pasa algo de esto?'), PASA)}
+    <label class="campo" for="tarea">${t('¿Qué es lo que más te cuesta hacer?')}<select id="tarea"><option value="">${t('Nada en especial')}</option>${TAREAS.map((o) => `<option value="${o.id}" ${o.id === c.tarea ? 'selected' : ''}>${t(o.texto)}</option>`).join('')}</select></label>
+    <fieldset id="cuanto" ${c.tarea ? '' : 'hidden'}><legend><label for="puede">${t('¿Cuánto puedes hacerlo hoy?')}</label></legend>
+      <p class="dolor"><output id="n">${c.puede}</output> ${t('de 10')}</p><input id="puede" type="range" min="0" max="10" value="${c.puede}">
+      <div class="extremos"><span>${t('No puedo')}</span><span>${t('Como siempre')}</span></div></fieldset>
+    ${botones(t('Seguir'))}`, { paso: 3, volver: consulta, guardar, acciones: {
+    atras() { guardar(); cuerpo(); },
+    seguir() { guardar(); if (leerConsulta(d).urgente) detenerConsulta(); else diagnostico(); },
+  } });
+  $('#puede').oninput = (e) => { $('#n').value = e.target.value; };
+  app.onchange = (e) => { if (e.target.id === 'tarea') $('#cuanto').hidden = !e.target.value; };
+}
+
+function detenerConsulta() {
+  pantalla(`<h1>${t('Primero, que te vea un médico')}</h1><div class="aviso fuerte"><p>${leerConsulta(estado.datos).urgente}</p></div>
+    <p>${t('Cuando te hayan revisado, vuelve y seguimos.')}</p>
+    <div class="fila"><button class="segundo" data-ir="atras">${t('Cambiar mis respuestas')}</button></div>`, { volver: detenerConsulta, acciones: { atras: consulta } });
+}
+
+/** Levantarse de una silla durante 30 segundos: mide la fuerza de las piernas sin aparatos. */
+function silla() {
+  const d = estado.datos;
+  let vivo = true;
+  const limpiar = () => { vivo = false; callar(); };
+  const guardar = () => {
+    const texto = $('#veces').value.trim();
+    const n = numero(texto);
+    if (texto && !(Number.isInteger(n) && n >= 0 && n <= 60)) { error(t('Escribe cuántas veces te levantaste, por ejemplo 9.'), '#veces'); return false; }
+    d.silla = texto ? n : null;
+    return true;
+  };
+  pantalla(`<h1>${t('La prueba de la silla')}</h1>
+    <p>${t('Mide la fuerza de tus piernas. Repítela cada pocas semanas, con la misma silla.')}</p>
+    <ol class="lista"><li>${t('Pon una silla firme, sin ruedas, pegada a la pared.')}</li><li>${t('Siéntate en el centro, con los pies en el suelo y los brazos cruzados sobre el pecho.')}</li>
+      <li>${t('Levántate del todo y siéntate, tantas veces como puedas en 30 segundos. Cuéntalas.')}</li><li>${t('Si necesitas las manos para levantarte, para y escribe 0.')}</li></ol>
+    <p class="aviso">${t('Para si te duele más de 5 de 10, te mareas o sientes que la rodilla se te va. Si te cuesta mantener el equilibrio, hazla con alguien al lado.')}</p>
+    <p class="reloj" id="cuenta" role="timer"></p>
+    <div class="fila"><button data-ir="empezar" id="empezar">${t('Empezar la cuenta')}</button></div>
+    <label class="campo" for="veces">${t('¿Cuántas veces te levantaste?')}<input id="veces" type="text" inputmode="numeric" autocomplete="off" maxlength="2" value="${d.silla ?? ''}"></label>
+    <p role="alert" id="error"></p>
+    <div class="fila"><button data-ir="listo">${t('Guardar')}</button><button class="segundo" data-ir="atras">${t('Volver a los videos')}</button></div>`, { acciones: {
+    atras() { limpiar(); videos(); },
+    listo() { if (guardar()) { limpiar(); videos(); } },
+    async empezar() {
+      $('#empezar').disabled = true;
+      const contar = async (segundos) => {
+        const fin = performance.now() + segundos * 1000;
+        for (let q = segundos; q > 0 && vivo; q = Math.ceil((fin - performance.now()) / 1000)) { $('#cuenta').textContent = q; await new Promise((ok) => setTimeout(ok, 100)); }
+      };
+      decir(t('Siéntate. Empezamos en cinco segundos.'));
+      await contar(5);
+      if (!vivo) return;
+      decir(t('Ya'));
+      await contar(30);
+      if (!vivo) return;
+      decir(t('Para')); $('#cuenta').textContent = t('Para'); $('#empezar').disabled = false; $('#veces').focus();
+    },
+  } });
 }
 
 function diagnostico(aviso = '') {
@@ -235,8 +312,8 @@ function diagnostico(aviso = '') {
       ${casillas('evitar', EVITAR, d.evitar)}
     </div>
     <p role="alert" id="error"></p>
-    ${botones(t('Seguir'))}`, { paso: 3, volver: () => diagnostico(), guardar, acciones: {
-    atras() { guardar(); cuerpo(); },
+    ${botones(t('Seguir'))}`, { paso: 4, volver: () => diagnostico(), guardar, acciones: {
+    atras() { guardar(); consulta(); },
     seguir() {
       guardar();
       if (!d.tieneDiagnostico) return error(t('Elige sí o no.'), '[name=tiene]');
@@ -280,7 +357,7 @@ async function tapar(i) {
   const d = estado.datos;
   pantalla(`<h1>${t('Tapar mi nombre')}</h1><p>${t('Pasa el dedo o el ratón por encima de tu nombre y de otros datos tuyos.')}</p>
     <canvas class="tapar"></canvas>
-    <div class="fila"><button data-ir="listo">${t('Listo')}</button><button class="segundo" data-ir="otra">${t('Empezar de nuevo')}</button><button class="segundo" data-ir="atras">${t('Cancelar')}</button></div>`, { paso: 3, volver: () => tapar(i), acciones: {
+    <div class="fila"><button data-ir="listo">${t('Listo')}</button><button class="segundo" data-ir="otra">${t('Empezar de nuevo')}</button><button class="segundo" data-ir="atras">${t('Cancelar')}</button></div>`, { paso: 4, volver: () => tapar(i), acciones: {
     listo() { d.imagenes[i] = lienzo.toDataURL('image/jpeg', 0.9); diagnostico(t('Imagen guardada.')); },
     otra: () => pintar(),
     atras: () => diagnostico(),
@@ -307,6 +384,8 @@ async function tapar(i) {
 function videos() {
   const listos = Object.values(estado.resultados).filter((r) => r.valido).length;
   const contado = (a, n) => (a.tipo === 'pasos' ? t('Listo. Vi {n} pasos.', { n }) : n === 1 ? t('Listo. Vi 1 sentadilla.') : t('Listo. Vi {n} sentadillas.', { n }));
+  // Sin la prueba de la silla si puede hacerle daño.
+  const conSilla = estado.datos.dolor < 7 && !estado.datos.evitar.includes('sentadilla') && !estado.datos.consulta.pasa?.includes('falla');
   pantalla(`
     <h1>${t('Ahora, tus videos')}</h1>
     <p>${t('Con uno ya tienes resultado. Si puedes hacer solo uno, haz el primero.')}</p>
@@ -325,11 +404,17 @@ function videos() {
       return `<section class="prueba"><div>${dibujoGrabacion(a.id, t('Así tienes que verte en la pantalla'))}</div><div>
         <h2>${t(a.nombre)}</h2>
         ${r ? `<p class="estado ${r.valido ? 'bien' : 'mal'}">${r.valido ? contado(a, r.repeticiones) : t(r.motivo)}</p>` : ''}
+        ${r?.valido ? `<fieldset class="dolio"><legend>${t('¿Te dolió al hacerlo?')}</legend>${elegir(`dolio_${a.id}`, DOLIO.map((o) => [o.id, t(o.texto)]), estado.datos.dolioAl[a.id])}</fieldset>` : ''}
         <ol>${a.pasos.map((p) => `<li>${t(p)}</li>`).join('')}</ol>
         ${botonesVideo(a.id)}</div></section>`;
     }).join('')}
+    ${conSilla ? `<section class="prueba"><div>${dibujoEjercicio('silla', '')}</div><div><h2>${t('La prueba de la silla')} <small>${t('(opcional)')}</small></h2>
+      ${Number.isFinite(estado.datos.silla) ? `<p class="estado bien">${t('Te levantaste {n} veces.', { n: estado.datos.silla })}</p>` : ''}
+      <p>${t('Cuántas veces te levantas de una silla en 30 segundos. Es una prueba de fuerza que usan los fisioterapeutas. No hace falta video.')}</p>
+      <div class="fila"><button class="segundo" data-ir="silla">${t('Hacer la prueba')}</button></div></div></section>` : ''}
     <div class="fila final"><button data-ir="ver" ${listos ? '' : 'disabled'}>${t('Ver mi resultado')}</button><button class="segundo" data-ir="atras">${t('Atrás')}</button></div>
-    ${listos ? '' : `<p class="nota">${t('El botón se activa cuando tengas un video listo.')}</p>`}`, { paso: 4, volver: videos, acciones: { ver: resultado, atras: () => diagnostico() } });
+    ${listos ? '' : `<p class="nota">${t('El botón se activa cuando tengas un video listo.')}</p>`}`, { paso: 5, volver: videos, acciones: { ver: resultado, silla, atras: () => diagnostico() } });
+  app.onchange = (e) => { if (e.target.name?.startsWith('dolio_')) estado.datos.dolioAl[e.target.name.slice(6)] = e.target.value; };
   const usar = (id, archivo) => (id === 'todo' ? procesarTodo(archivo) : procesar(ACTIVIDADES.find((a) => a.id === id), archivo));
   app.querySelectorAll('.archivo').forEach((i) => { i.onchange = () => i.files[0] && usar(i.dataset.act, i.files[0]); });
   app.querySelectorAll('[data-grabar]').forEach((b) => { b.onclick = () => grabar(b.dataset.grabar, (archivo) => usar(b.dataset.grabar, archivo)); });
@@ -489,6 +574,7 @@ async function reconocido(video, { partes, motivos }) {
       for (const [id, p] of lista) {
         estado.videos[id]?.cerrar();
         estado.resultados[id] = p.resultado;
+        delete estado.datos.dolioAl[id];
         estado.videos[id] = { foto: video.foto, hoja: (ts) => video.hoja(ts, [p.desde, p.hasta]), cerrar: () => { if (!--quedan) video.cerrar(); } };
       }
       videos();
@@ -522,6 +608,7 @@ async function procesar(act, archivo) {
   estado.videos[act.id]?.cerrar();
   delete estado.videos[act.id];
   estado.resultados[act.id] = r;
+  delete estado.datos.dolioAl[act.id];
   if (r.valido) estado.videos[act.id] = video; else video.cerrar();
   videos();
 }
@@ -543,6 +630,7 @@ function progreso(aviso = '') {
   const lista = leerProgreso();
   const { cambio, semanas } = dolorAhora(lista);
   const vistos = cambios(lista);
+  const pruebas = cambiosPruebas(lista);
   const DICE = { mejor: t('Mejor'), igual: t('Parecido'), peor: t('Ahora se nota más') };
   const dolor = { mejor: t('Te duele menos que al empezar'), igual: t('Te duele parecido que al empezar'), peor: t('Te duele más que al empezar') };
   const p = lista.length ? serieDolor(lista).map((q) => ({ ...q, cx: 34 + q.x * 430, cy: 150 - q.dolor * 13 })) : [];
@@ -555,6 +643,8 @@ function progreso(aviso = '') {
       ${[0, 5, 10].map((n) => `<line x1="34" x2="464" y1="${150 - n * 13}" y2="${150 - n * 13}"/><text x="24" y="${155 - n * 13}" text-anchor="end">${n}</text>`).join('')}
       <polyline points="${p.map((q) => `${q.cx},${q.cy}`).join(' ')}"/>${p.map((q) => `<circle cx="${q.cx}" cy="${q.cy}" r="6"><title>${verFecha(q.fecha)}: ${q.dolor}</title></circle>`).join('')}
       <text x="${p[0].cx}" y="177" text-anchor="${p.length > 1 ? 'start' : 'middle'}">${verFecha(p[0].fecha)}</text>${p.length > 1 ? `<text x="464" y="177" text-anchor="end">${verFecha(p.at(-1).fecha)}</text>` : ''}</svg>` : ''}
+    ${pruebas.length ? `<h2>${t('Lo que puedes hacer')}</h2><ul class="cambios">${pruebas.map((c) => `<li class="${c.cambio}"><strong>${{ mejor: t('Mejor'), igual: t('Parecido'), peor: t('Te cuesta más') }[c.cambio]}</strong> ${c.id === 'silla'
+    ? t('Levantarte de la silla: antes {a} veces, ahora {b}.', { a: c.antes, b: c.ahora }) : `${t(TAREAS.find((x) => x.id === c.tarea)?.texto ?? '')}: ${t('antes {a} de 10, ahora {b}.', { a: c.antes, b: c.ahora })}`}</li>`).join('')}</ul>` : ''}
     ${vistos.length ? `<h2>${t('Cómo te mueves')}</h2><p>${t('Comparo tu primer video con el último.')}</p><ul class="cambios">${vistos.map((c) =>
     `<li class="${c.cambio}"><strong>${DICE[c.cambio]}</strong> ${t(MEDIDAS[c.id][0])}${c.lado ? ` (${c.lado === 'izq' ? t('izquierda') : t('derecha')})` : ''}. <small>${t(ACTIVIDADES.find((a) => a.id === c.act).nombre)}</small></li>`).join('')}</ul>
       <p class="nota">${t('Pon el teléfono siempre en el mismo sitio. Si lo mueves, el cambio puede ser del teléfono y no tuyo.')}</p>`
@@ -564,7 +654,7 @@ function progreso(aviso = '') {
       <div class="extremos"><span>${t('Nada')}</span><span>${t('Lo peor')}</span></div></fieldset>
     <p role="status" id="aviso">${aviso}</p>
     <div class="fila"><button data-ir="anotar">${t('Anotar mi dolor de hoy')}</button><button class="segundo" data-ir="grabar">${t('Hacer videos nuevos')}</button><button class="segundo" data-ir="atras">${t('Volver')}</button></div>
-    <p class="nota">${t('Se guarda solo en este navegador: la fecha, tu dolor y las medidas. Ni videos ni diagnósticos. Quien use este equipo podría verlo.')}</p>
+    <p class="nota">${t('Se guarda solo en este navegador: la fecha, tu dolor, tus pruebas y las medidas. Ni videos ni diagnósticos. Quien use este equipo podría verlo.')}</p>
     ${lista.length ? `<button class="enlace" data-ir="borrar">${t('Borrar mi progreso')}</button>` : ''}`, { volver: () => progreso(), acciones: {
     anotar() { progreso(guardarProgreso(anotar(leerProgreso(), { fecha: hoy(), dolor: Number($('#dolor').value) })) ? t('Anotado.') : t('Tu navegador no deja guardar. Puede ser una ventana privada.')); },
     grabar: seguridad,
@@ -597,6 +687,7 @@ async function resultado() {
       <h3>${t('Qué significa')}</h3><p>${h.significa}</p><h3>${t('Qué ayuda')}</h3><p>${h.hacer}</p></article>`).join('')}
     <h2>${t('Lo que miré en cada video')}</h2>
     ${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul class="visto">${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${enPalabras(k, m, a.tipo)}.</li>`).join('')}</ul>`).join('')}
+    ${Number.isFinite(d.silla) ? `<h3>${t('La prueba de la silla')}</h3><p>${t('Te levantaste {n} veces.', { n: d.silla })} ${sillaBaja(d.edad, d.silla) ? t('Es poco para tu edad y puede subir el riesgo de caerte. Coméntaselo a un profesional.') : t('Repítela en unas semanas para ver si ganas fuerza.')}</p>` : ''}
     <p><button class="enlace" data-ir="tecnico">${t('¿Cómo lo sabe? Ver los números y cómo funciona')}</button></p>
     <h2 class="titular">${t('Tus ejercicios')}</h2>
     <p>${t('Hazlos 3 días a la semana, por ejemplo lunes, miércoles y viernes. Una serie es hacer todas las repeticiones seguidas; descansa un minuto entre series.')}</p>
@@ -607,21 +698,24 @@ async function resultado() {
       <li><strong>${t('Más de 3, o amanece hinchada:')}</strong> ${t('la próxima vez haz la mitad.')}</li>
       <li><strong>${t('Si empeora, o en 6 semanas sigue igual:')}</strong> ${t('busca que te vea un profesional.')}</li></ul></div>
     ${plan.despues.length ? `<h2>${t('Cuando te resulten fáciles')}</h2><p>${t('Después de dos semanas sin más dolor, prueba uno de estos:')} ${plan.despues.map((e) => t(e.nombre)).join(', ')}.</p>` : ''}
-    <div class="aviso noimprimir"><h2>${t('Mira si mejoras')}</h2><p>${t('Guarda el resultado de hoy y compáralo cada semana. Se queda solo en este navegador: la fecha, tu dolor y las medidas, sin videos.')}</p>
+    <div class="aviso noimprimir"><h2>${t('Mira si mejoras')}</h2><p>${t('Guarda el resultado de hoy y compáralo cada semana. Se queda solo en este navegador: la fecha, tu dolor, tus pruebas y las medidas, sin videos.')}</p>
       <div class="fila"><button data-ir="guardar">${t('Guardar en mi progreso')}</button></div><p role="status" id="guardado"></p></div>
     <div class="fila noimprimir"><button data-ir="imprimir">${t('Guardar o imprimir')}</button><button class="segundo" data-ir="ia">${t('Preguntarle a mi IA')}</button><button class="segundo" data-ir="atras">${t('Añadir otro video')}</button></div>
     <details><summary>${t('Datos para tu médico o fisioterapeuta')}</summary>
       <p>${t('Edad')}: ${d.edad}${d.peso ? `. ${t('Peso')}: ${verPeso(d.peso, d.unidadPeso)}` : ''}${d.estatura ? `. ${t('Altura')}: ${verAltura(d.estatura, d.unidadAltura)}` : ''}. ${t('Dolor de 0 a 10')}: ${d.dolor}.</p>
+      ${resumenConsulta(d).map(([k, v]) => `<p>${k}: ${v}.</p>`).join('')}
+      ${Number.isFinite(d.silla) ? `<p>${t('Veces que se levanta de una silla en 30 segundos')}: ${d.silla}.</p>` : ''}
+      ${hechos.some((a) => d.dolioAl[a.id]) ? `<p>${t('¿Le dolió al hacerlo?')} ${hechos.filter((a) => d.dolioAl[a.id]).map((a) => `${t(a.nombre)}: ${t(DOLIO.find((o) => o.id === d.dolioAl[a.id]).texto)}`).join('; ')}.</p>` : ''}
       ${d.diagnosticos.length ? `<p>${t('Diagnóstico médico')}: ${nombres(DIAGNOSTICOS, d.diagnosticos)}.</p>` : ''}
       ${d.evitar.length ? `<p>${t('Prohibido por su médico')}: ${nombres(EVITAR, d.evitar)}.</p>` : ''}
       ${d.notas ? `<p>${t('Lo que escribió la persona')}: ${escapar(d.notas)}</p>` : ''}
       ${d.imagenes.length ? `<h3>${t('Imágenes de la resonancia o el informe')}</h3>${d.imagenes.map((u, i) => `<img class="foto" src="${u}" alt="${t('Imagen {n}', { n: i + 1 })}">`).join('')}` : ''}
       ${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul>${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${verMedida(k, m)}</li>`).join('')}</ul>`).join('')}
       <p class="nota">${t('Medidas en 2D con una sola cámara (MediaPipe Pose). Desvío de rodilla: ángulo de proyección frontal; positivo es hacia adentro. Puede fallar varios grados. Los límites y ejercicios aún no los ha revisado un profesional.')}</p></details>`, {
-    paso: 5, volver: resultado, acciones: {
+    paso: 6, volver: resultado, acciones: {
       imprimir() { $('details').open = true; window.print(); },
       guardar() {
-        if (guardarProgreso(anotar(leerProgreso(), { fecha: hoy(), dolor: d.dolor, medidas: medidasParaGuardar(estado.resultados) }))) progreso(t('Resultado guardado.'));
+        if (guardarProgreso(anotar(leerProgreso(), { fecha: hoy(), dolor: d.dolor, medidas: medidasParaGuardar(estado.resultados), silla: d.silla, ...(d.consulta.tarea ? { tarea: d.consulta.tarea, puede: d.consulta.puede } : {}) }))) progreso(t('Resultado guardado.'));
         else $('#guardado').textContent = t('Tu navegador no deja guardar. Puede ser una ventana privada.');
       },
       ia: () => pedirIA({ datos: d, resultados: estado.resultados, hallazgos, plan }),
