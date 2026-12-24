@@ -145,3 +145,10 @@ h2 small { font-weight: 400; font-size: 16px; color: var(--suave); }
 .imagenes img { display: block; width: 100%; height: 150px; object-fit: contain; background: var(--tinta); border-radius: 12px; }
 .imagenes .enlace { display: block; font-size: 16px; }
 .tapar { touch-action: none; cursor: crosshair; max-height: 70vh; }
+.mapa { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: center; margin: 28px 0; }
+.mapa h2 { margin-top: 0; } .mapa ul { list-style: none; margin: 0; padding: 0; } .mapa li { padding: 8px 0 8px 28px; position: relative; line-height: 1.4; } .mapa strong { display: block; }
+.mapa li::before { content: ''; position: absolute; left: 0; top: 13px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--azulfuerte); background: var(--azulfuerte); }
+.mapa li.z-senal::before { border-color: var(--rosa); background: var(--rosa); } .mapa li.z-sinver::before { border-color: #6b7683; background: #fff; }
+.cuerpo { display: block; width: 100%; background: var(--azulclaro); border-radius: 20px; } .cuerpo polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.zona { fill: var(--azulfuerte); stroke: #fff; stroke-width: 1.4; } .zona.senal { fill: var(--rosa); } .zona.sinver { fill: #fff; stroke: #6b7683; }
+@media (max-width: 560px) { .mapa { grid-template-columns: 1fr; } .cuerpo { max-height: 300px; } }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analizar } from '../src/analisis/analisis.js';
 import { buscarHallazgos } from '../src/analisis/hallazgos.js';
+import { mapaDelCuerpo } from '../src/analisis/mapa.js';
 import { crearPlan } from '../src/analisis/plan.js';
 import { ACTIVIDADES } from '../src/datos/actividades.js';
 
@@ -9,14 +10,14 @@ const act = (id) => ACTIVIDADES.find((a) => a.id === id);
 const FPS = 15;
 
 /** Persona inventada vista de frente. Su izquierda queda a la derecha de la imagen. */
-function persona({ metidaIzq = 0, metidaDer = 0, baja = 0, tobIzq = [0, 0], tobDer = [0, 0], ladeo = 0, giro = 0, espejo = false } = {}) {
+function persona({ metidaIzq = 0, metidaDer = 0, baja = 0, tobIzq = [0, 0], tobDer = [0, 0], ladeo = 0, caida = 0, giro = 0, espejo = false } = {}) {
   const p = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.1, visibility: 0.95 }));
   const pon = (i, x, y) => { p[i] = { x, y, visibility: 0.95 }; };
   const cadY = 0.5 + baja;
   const rodY = (cadY + 0.9) / 2;
   const desvio = (g) => Math.tan((g * Math.PI) / 360) * (0.9 - cadY) / 2; // produce un doblez de g grados
   pon(11, 0.58 + ladeo, cadY - 0.25); pon(12, 0.42 + ladeo, cadY - 0.25);
-  pon(23, 0.55, cadY); pon(24, 0.45, cadY);
+  pon(23, 0.55, cadY + Math.max(0, caida)); pon(24, 0.45, cadY + Math.max(0, -caida));
   pon(25, 0.55 - desvio(metidaIzq) + tobIzq[0] / 2, rodY + tobIzq[1] / 2); pon(26, 0.45 + desvio(metidaDer) + tobDer[0] / 2, rodY + tobDer[1] / 2);
   pon(27, 0.55 + tobIzq[0], 0.9 + tobIzq[1]); pon(28, 0.45 + tobDer[0], 0.9 + tobDer[1]);
   const r = (giro * Math.PI) / 180;
@@ -108,4 +109,80 @@ test('el plan respeta alertas, dolor, edad y prohibiciones del médico', () => {
   for (const e of [...p.ejercicios, ...p.despues]) assert.ok(!e.tipos, `${e.id} estaba prohibido`);
   const normal = crearPlan(base, []);
   for (const z of ['muslo', 'cadera']) assert.ok(normal.ejercicios.some((e) => e.zonas.includes(z)));
+});
+
+/** Persona de lado caminando. dobla: máximo en el aire; estira: mínimo apoyada; cojea: segundos extra de un paso. */
+function deLado({ dobla = 60, estira = 5, cojea = 0, seg = 6 } = {}) {
+  const ciclo = 1 + cojea; const g = (x) => (x * Math.PI) / 180;
+  return Array.from({ length: seg * FPS }, (_, i) => {
+    const t = i / FPS; const u = t % ciclo;
+    const medio = 0.5 + cojea;
+    const fase = u < medio ? (u / medio) * 0.5 : 0.5 + ((u - medio) / 0.5) * 0.5;
+    const p = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.1, visibility: 0.95 }));
+    p[11] = p[12] = { x: 0.5, y: 0.25, visibility: 0.95 }; p[23] = p[24] = { x: 0.5, y: 0.5, visibility: 0.95 };
+    for (const [r, tb, f] of [[25, 27, fase], [26, 28, (fase + 0.5) % 1]]) {
+      const muslo = 25 * Math.cos(2 * Math.PI * f); // fase 0: pierna adelante; 0,5: atrás
+      const flex = f > 0.5 ? estira + (dobla - estira) * Math.sin((f - 0.5) * 2 * Math.PI) : estira;
+      p[r] = { x: 0.5 + 0.2 * Math.sin(g(muslo)), y: 0.5 + 0.2 * Math.cos(g(muslo)), visibility: r === 25 ? 0.99 : 0.9 };
+      p[tb] = { x: p[r].x + 0.2 * Math.sin(g(muslo - flex)), y: p[r].y + 0.2 * Math.cos(g(muslo - flex)), visibility: 0.95 };
+    }
+    return { t, puntos: p };
+  });
+}
+const ids = (id, r) => buscarHallazgos({ [id]: r }, ACTIVIDADES).map((h) => h.id);
+
+test('caída de cadera: la detecta y no la confunde con un teléfono torcido', () => {
+  const r = analizar(caminar((apoyo) => ({ caida: apoyo === 'izq' ? -0.018 : 0.018 })), act('caminar_frente'));
+  assert.ok(Math.abs(r.medidas.caida_cadera.valor - 10) < 2, `midió ${r.medidas.caida_cadera.valor}`);
+  assert.ok(ids('caminar_frente', r).includes('caida'));
+  assert.ok(Math.abs(analizar(caminar({ giro: 8 }), act('caminar_frente')).medidas.caida_cadera.valor) < 1);
+});
+
+test('un solo paso raro no se señala, y uno que se repite sí', () => {
+  const pasos = (malos) => { let n = -1; let antes; return caminar((apoyo) => { if (apoyo !== antes) { n++; antes = apoyo; } return apoyo === 'izq' && malos(n) ? { metidaIzq: 30 } : {}; }); };
+  assert.deepEqual(ids('caminar_frente', analizar(pasos((n) => n === 3), act('caminar_frente'))), []);
+  const r = analizar(pasos(() => true), act('caminar_frente'));
+  assert.match(buscarHallazgos({ caminar_frente: r }, ACTIVIDADES)[0].detalles[0].nombre, /\d de \d veces/);
+});
+
+test('tronco que se va a un lado en la sentadilla', () => {
+  const r = analizar(sentadillas((s) => ({ ladeo: 0.05 * s })), act('sentadilla_frente'));
+  assert.equal(r.valido, true, r.motivo);
+  assert.ok(r.medidas.tronco_lado.valor > 7, `midió ${r.medidas.tronco_lado.valor}`);
+  assert.ok(ids('sentadilla_frente', r).includes('tronco_lado'));
+});
+
+test('caminar de lado: normal, rodilla rígida, rodilla doblada y cojera', () => {
+  const ver = (o) => analizar(deLado(o), act('caminar_lado'));
+  const sano = ver();
+  assert.equal(sano.valido, true, sano.motivo);
+  assert.ok(Math.abs(sano.medidas.rodilla_dobla.valor - 60) < 6, `dobla ${sano.medidas.rodilla_dobla.valor}`);
+  assert.ok(Math.abs(sano.medidas.rodilla_estira.valor - 5) < 3, `estira ${sano.medidas.rodilla_estira.valor}`);
+  assert.deepEqual(ids('caminar_lado', sano), []);
+  assert.deepEqual(ids('caminar_lado', ver({ dobla: 30 })), ['dobla_izq']);
+  assert.deepEqual(ids('caminar_lado', ver({ estira: 28 })), ['estira_izq']);
+  assert.ok(ids('caminar_lado', ver({ cojea: 0.3, seg: 8 })).includes('ritmo'));
+});
+
+test('talón que se levanta en la sentadilla de lado', () => {
+  const c = (sube) => sentadillas(() => ({})).map((q, i) => {
+    const p = q.puntos.map((x) => ({ ...x }));
+    for (const k of [11, 12, 23, 24, 25, 26, 27, 28]) p[k].x = 0.5 + (k === 25 || k === 26 ? (p[k].y - 0.7) * 2 : 0);
+    const baja = (p[23].y - 0.5) / 0.15;
+    for (const [k, x, y] of [[29, 0.47, 0.92 - sube * baja], [30, 0.47, 0.92], [31, 0.56, 0.92], [32, 0.56, 0.92]]) p[k] = { x, y, visibility: 0.95 };
+    return { t: i / FPS, puntos: p };
+  });
+  assert.ok(ids('sentadilla_lado', analizar(c(0.05), act('sentadilla_lado'))).includes('talon'));
+  assert.ok(!ids('sentadilla_lado', analizar(c(0), act('sentadilla_lado'))).includes('talon'));
+});
+
+test('el mapa distingue señal, sin señal y sin mirar', () => {
+  const r = { sentadilla_frente: analizar(sentadillas((s) => ({ metidaIzq: s > 0.1 ? 20 : 0 })), act('sentadilla_frente')) };
+  const m = Object.fromEntries(mapaDelCuerpo(r, buscarHallazgos(r, ACTIVIDADES)).map((z) => [z.zona, z.estado]));
+  assert.equal(m.rodilla_izq, 'senal'); assert.equal(m.cadera, 'bien'); assert.equal(m.pies, 'sinver');
+});
+
+test('un video de lado no da la rodilla por mirada', () => {
+  const m = mapaDelCuerpo({ caminar_lado: analizar(deLado(), act('caminar_lado')) }, []);
+  assert.deepEqual(m.filter((z) => z.zona.startsWith('rodilla')).map((z) => z.estado), ['sinver', 'sinver']);
 });

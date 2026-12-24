@@ -7,12 +7,13 @@ import { DIAGNOSTICOS, EVITAR } from './datos/diagnosticos.js';
 import { verMedida, enPalabras } from './datos/medidas.js';
 import { numero, aKilos, deKilos, metrosACm, piesACm, cmAPies, verPeso, verAltura } from './datos/unidades.js';
 import { textoDelCaso, mensajeParaIA, archivoDelCaso, MAX_IMAGENES } from './ia/caso.js';
-import { dibujoEjercicio, dibujoGrabacion, dibujoAngulos, dibujoEjemplo, piernaEjemplo, RODILLA, portada } from './dibujos.js';
+import { dibujoEjercicio, dibujoGrabacion, dibujoAngulos, dibujoEjemplo, dibujoCuerpo, piernaEjemplo, RODILLA, portada } from './dibujos.js';
 import { leerArchivos } from './informe/archivos.js';
 import { resumirInforme, pistasDelInforme } from './informe/texto.js';
 import { leerVideo } from './pose.js';
 import { analizar } from './analisis/analisis.js';
 import { buscarHallazgos } from './analisis/hallazgos.js';
+import { mapaDelCuerpo } from './analisis/mapa.js';
 import { crearPlan } from './analisis/plan.js';
 
 // Todo vive en la memoria de esta pestaña. Al cerrarla, se borra.
@@ -342,6 +343,16 @@ async function procesar(act, archivo) {
   }
 }
 
+/** El cuerpo por zonas, con lo que vio, lo que está sin señal y lo que falta por mirar. */
+function mapaHTML(hallazgos) {
+  const mapa = mapaDelCuerpo(estado.resultados, hallazgos);
+  const nombre = { tronco: t('Tronco'), cadera: t('Cadera'), rodilla_izq: t('Rodilla izquierda'), rodilla_der: t('Rodilla derecha'), pies: t('Pies y pasos') };
+  const di = { senal: () => t('Vi algo. Te lo explico abajo.'), bien: () => t('La miré y no vi nada raro.'),
+    sinver: (z) => t('Falta por mirar. Graba: {video}.', { video: t(z === 'pies' ? 'Caminar de lado' : 'Sentadilla de frente') }) };
+  return `<section class="mapa">${dibujoCuerpo(mapa, t('Tu cuerpo por zonas'))}<div><h2>${t('Tu cuerpo por zonas')}</h2><ul>${mapa.map(({ zona, estado: e }) =>
+    `<li class="z-${e}"><strong>${nombre[zona]}</strong> ${di[e](zona)}</li>`).join('')}</ul><p>${t('Que no vea nada no descarta una lesión.')}</p></div></section>`;
+}
+
 async function resultado() {
   const d = estado.datos;
   const hallazgos = buscarHallazgos(estado.resultados, ACTIVIDADES);
@@ -352,6 +363,7 @@ async function resultado() {
     <h1>${hallazgos.length ? t('Esto vi en tus videos') : t('No vi nada raro en tus videos')}</h1>
     <p>${hallazgos.length ? t('Son pistas, no la causa segura de tu dolor.') : t('Eso no quiere decir que no tengas nada: hay cosas que una cámara no puede ver. Los ejercicios de abajo te sirven igual.')}</p>
     ${hechos.some((a) => a.vista === 'frente') ? '' : `<p class="aviso">${t('Solo tengo videos de lado. Para ver si la rodilla se va hacia adentro o hacia afuera, haz uno de frente.')}</p>`}
+    ${mapaHTML(hallazgos)}
     ${hallazgos.map((h, i) => `<article class="hallazgo">
       <h2>${h.titulo}</h2>
       <p class="estado ${h.nivel}">${h.nivel === 'marcado' ? t('Se nota bastante') : t('Se nota un poco')}. ${t('Lo vi en:')} ${h.detalles.map((x) => x.nombre).join(', ')}.</p>
@@ -406,6 +418,8 @@ function tecnico(regreso) {
     <h2>${t('Cuándo se mide')}</h2>
     <ul><li>${t('Al caminar y en escaleras: cuando un tobillo está quieto y el otro avanza, es decir, con el peso en una sola pierna.')}</li>
       <li>${t('En sentadillas: a media bajada, comparado con estar de pie. Más abajo el ángulo en 2D engaña.')}</li>
+      <li>${t('Al caminar de lado: solo la pierna que queda más cerca del teléfono. Para mirar la otra, camina en sentido contrario.')}</li>
+      <li>${t('Cada paso o sentadilla se mide por separado. Algo se señala solo si aparece en al menos 6 de cada 10.')}</li>
       <li>${t('El balanceo compara los dos lados, y así un teléfono torcido se cancela.')}</li></ul>
     <h2>${t('Qué tan fiable es')}</h2>
     <p>${t('Es una sola cámara en 2D y puede fallar varios grados. En un estudio con 15 personas que saltaban y caían en una pierna, MediaPipe dio unos 19° más que un laboratorio 3D, aunque los cambios sí coincidían. Los límites de esta página los elegimos nosotros y no los ha validado un profesional.')}</p>

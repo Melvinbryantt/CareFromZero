@@ -6,7 +6,9 @@ export const MEDIDAS = {
   frontal_izq: ['Rodilla izquierda, desvío', '°'], frontal_der: ['Rodilla derecha, desvío', '°'],
   balanceo: ['Inclinación hacia la pierna de apoyo', '°'], inclinacion_fija: ['Inclinación constante', '°'],
   desvio_cadera: ['Desplazamiento de la cadera', '% del largo de la pierna'], flexion_rodilla: ['Rodilla doblada', '°'],
-  tronco_adelante: ['Tronco inclinado', '°'], cadencia: ['Ritmo', ' pasos por minuto'],
+  tronco_adelante: ['Tronco inclinado', '°'], tronco_lado: ['Tronco hacia un lado al bajar', '°'], caida_cadera: ['Caída de la cadera al pisar', '°'],
+  talon: ['Talón levantado', '% del largo de la pierna'], rodilla_dobla: ['Rodilla al caminar, lo más doblada', '°'],
+  rodilla_estira: ['Rodilla al caminar, lo más estirada', '°'], ritmo_desigual: ['Diferencia entre un paso y otro', '%'], cadencia: ['Ritmo', ' pasos por minuto'],
 };
 export const verMedida = (id, m) => `${t(MEDIDAS[id][0])}: ${Math.round(m.valor)}${t(MEDIDAS[id][1])}${m.dePie != null ? ` (${t('de pie')}: ${Math.round(m.dePie)}°)` : ''}`;
 
@@ -32,6 +34,18 @@ export function enPalabras(id, m, tipo) {
       return v > 0 ? t('Al bajar, cargas más la pierna izquierda') : t('Al bajar, cargas más la pierna derecha');
     case 'flexion_rodilla': return v < 60 ? t('Bajas poco') : v <= 100 ? t('Bajas hasta la mitad, más o menos') : t('Bajas mucho');
     case 'tronco_adelante': return v < UMBRALES.troncoRecto ? t('Tu espalda va casi recta') : v <= 45 ? t('Te inclinas un poco hacia adelante') : t('Te inclinas bastante hacia adelante');
+    case 'tronco_lado':
+      if (Math.abs(v) < UMBRALES.troncoLado.observar) return t('Bajas sin irte hacia un lado');
+      return v > 0 ? t('Al bajar, tu cuerpo se va hacia la izquierda') : t('Al bajar, tu cuerpo se va hacia la derecha');
+    case 'caida_cadera': return v >= UMBRALES.caidaCadera ? t('La cadera se te cae hacia un lado al pisar') : t('Tu cadera se mantiene nivelada al pisar');
+    case 'talon': return v >= UMBRALES.talon ? t('Levantas el talón al bajar') : t('Tu talón se queda en el suelo');
+    case 'rodilla_dobla':
+      if (v >= UMBRALES.doblaPoco) return m.lado === 'izq' ? t('Doblas bien la rodilla izquierda al caminar') : t('Doblas bien la rodilla derecha al caminar');
+      return m.lado === 'izq' ? t('Doblas poco la rodilla izquierda al caminar') : t('Doblas poco la rodilla derecha al caminar');
+    case 'rodilla_estira':
+      if (v <= UMBRALES.noEstira) return m.lado === 'izq' ? t('Estiras bien la rodilla izquierda al caminar') : t('Estiras bien la rodilla derecha al caminar');
+      return m.lado === 'izq' ? t('No terminas de estirar la rodilla izquierda al caminar') : t('No terminas de estirar la rodilla derecha al caminar');
+    case 'ritmo_desigual': return v >= UMBRALES.ritmoDesigual ? t('Un paso te dura más que el otro') : t('Tus dos pasos duran parecido');
     default: return t('Das unos {n} pasos por minuto', { n: Math.round(v) });
   }
 }

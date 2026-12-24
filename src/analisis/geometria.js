@@ -4,6 +4,8 @@ export const P = {
   cadera: { izq: 23, der: 24 },
   rodilla: { izq: 25, der: 26 },
   tobillo: { izq: 27, der: 28 },
+  talon: { izq: 29, der: 30 },
+  punta: { izq: 31, der: 32 },
 };
 export const otro = (lado) => (lado === 'izq' ? 'der' : 'izq');
 const grados = (r) => (r * 180) / Math.PI;
@@ -50,6 +52,12 @@ export function inclinacionTronco(puntos) {
   const h = medio(puntos[11], puntos[12]);
   const c = medio(puntos[23], puntos[24]);
   return grados(Math.atan2(h.x - c.x, c.y - h.y));
+}
+
+/** Cuánto baja la cadera del lado que está en el aire. Positivo = más baja que la de apoyo. */
+export function caidaCadera(puntos, apoyo) {
+  const a = puntos[P.cadera[apoyo]]; const b = puntos[P.cadera[otro(apoyo)]];
+  return grados(Math.atan2(b.y - a.y, Math.abs(b.x - a.x) || 1e-6));
 }
 
 /**

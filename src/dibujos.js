@@ -72,6 +72,11 @@ const ESCENA = {
 /** Un teléfono que enseña cómo tiene que verse la persona en la pantalla. */
 export const dibujoGrabacion = (id, texto) => `<svg class="dibujo" viewBox="0 0 168 116" role="img" aria-label="${texto}"><rect class="telefono" x="2" y="2" width="164" height="112" rx="14"/><rect class="pantalla" x="14" y="9" width="134" height="98" rx="4"/><circle class="grabar" cx="157" cy="58" r="4.5"/><g transform="translate(21 10)">${suelo}${ESCENA[id]}</g></svg>`;
 
+/** Cuerpo de frente con un punto por zona. mapa = [{ zona, estado }]. Su izquierda queda a la derecha del dibujo. */
+const PUNTOS = { tronco: [[60, 32]], cadera: [[60, 47]], rodilla_izq: [[69, 67]], rodilla_der: [[51, 67]], pies: [[69, 88], [51, 88]] };
+export const dibujoCuerpo = (mapa, texto) => `<svg class="cuerpo" viewBox="32 0 56 96" role="img" aria-label="${texto}">${suelo}${deFrente(frente(9))}${mapa.map(({ zona, estado }) =>
+  PUNTOS[zona].map(([x, y]) => `<circle class="zona ${estado}" cx="${x}" cy="${y}" r="3.6"/>`).join('')).join('')}</svg>`;
+
 /** Tres piernas de frente: adentro, recta y afuera. Es la pierna izquierda de alguien que mira a la cámara. */
 export const dibujoAngulos = (textos) => `<svg class="dibujo" viewBox="0 0 300 118" role="img" aria-label="${textos.join(', ')}">${[[-13, '+'], [0, '0°'], [13, '−']].map(([dx, signo], i) => {
   const x = 50 + i * 100;

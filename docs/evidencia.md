@@ -10,10 +10,14 @@
 
 - Al comparar MediaPipe con un laboratorio 3D en caídas a una pierna (15 personas), el valor absoluto salió casi 19° más alto, pero el cambio respecto a un punto inicial sí fue fiable ([Heliyon 2024](https://doaj.org/article/2d283f6411874c82988f54dd2e60829f)). Por eso en la sentadilla contamos el cambio entre estar de pie y bajar. **Al caminar y en escaleras no tenemos ese punto de comparación, así que esas medidas son las menos fiables.**
 - La fiabilidad del ángulo frontal en 2D se ha estudiado en sentadilla a una pierna con la rodilla a 45° y 60° ([PMC9159712](https://pmc.ncbi.nlm.nih.gov/articles/PMC9159712)). Más abajo, en nuestras pruebas el ángulo se disparaba, por eso medimos a media bajada.
+- **De lado, doblar la rodilla se mide bastante bien.** Con un teléfono y MediaPipe, en 27 adultos sanos, el error medio fue de 3° a 4° frente a sensores en el cuerpo. Llega de un resumen de buscador; falta localizar y leer el artículo.
+- **Rodilla que se dobla poco al caminar.** Lo habitual es unos 60° con la pierna en el aire. En personas que tuvieron un ictus se han usado cortes de 40° y 44°; no son cortes para dolor de rodilla. Usamos 40° por prudencia.
+- **Caída de la cadera.** En video 2D de personas corriendo, la repetibilidad fue de moderada a buena, pero la comparación con 3D da resultados contradictorios ([ejemplo en contra](https://bjsm.bmj.com/content/53/Suppl_1/A10.3)). Por eso nunca se marca como "se nota bastante".
+- **Un paso más largo que otro.** Con el sensor de movimiento de un teléfono, la diferencia entre pasos tuvo mala validez ([Universidad de Aalborg](https://vbn.aau.dk/ws/files/626077099/1-s2.0-S0021929023004700-main.pdf)). Es la medida más dudosa: exige un 20 % y pide repetir el video.
 - No encontramos estudios que validen exactamente lo que hace este programa.
 
 ## Decisiones nuestras, sin validar
 
-Los umbrales (`UMBRALES` en `hallazgos.js`), el punto de media bajada, las dosis, la regla de 3 de 10 de dolor, el corte de IMC 30, el de 65 años y el plazo de 6 semanas. Son puntos de partida prudentes que un profesional debe revisar.
+Los umbrales (`UMBRALES` en `hallazgos.js`), el punto de media bajada, exigir que algo salga en 6 de cada 10 pasos, las dosis, la regla de 3 de 10 de dolor, el corte de IMC 30, el de 65 años y el plazo de 6 semanas. Son puntos de partida prudentes que un profesional debe revisar.
 
 Las fuentes se consultaron por resúmenes y buscadores, no leyendo cada artículo completo. Quien colabore debería comprobarlas.

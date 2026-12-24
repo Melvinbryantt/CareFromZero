@@ -2,7 +2,7 @@
 // Entrada: cuadros = [{ t: segundos, puntos: [{x, y, visibility}] | null }] con x,y de 0 a 1.
 import {
   P, otro, medio, distancia, mediana, percentil,
-  doblez, anguloFrontal, inclinacionTronco, anchoRelativo,
+  doblez, anguloFrontal, inclinacionTronco, caidaCadera, anchoRelativo,
 } from './geometria.js';
 
 const LADOS = ['izq', 'der'];
@@ -130,8 +130,9 @@ function sentadillaFrente(c) {
   for (const l of LADOS) {
     const angulos = media.map((i) => anguloFrontal(c[i].puntos, l));
     const peor = media[angulos.indexOf(Math.max(...angulos))];
+    const porVez = medios.map((f) => mediana(f.map((i) => anguloFrontal(c[i].puntos, l))));
     medidas[`frontal_${l}`] = {
-      valor: mediana(medios.map((f) => mediana(f.map((i) => anguloFrontal(c[i].puntos, l))))),
+      valor: mediana(porVez), porVez,
       dePie: dePie.length ? mediana(dePie.map((i) => anguloFrontal(c[i].puntos, l))) : null,
       t: c[peor].t,
     };
@@ -147,22 +148,34 @@ function sentadillaFrente(c) {
       valor: (mediana(abajo.map(desvio)) - mediana(dePie.map(desvio))) * 100,
       t: c[fondos[0][Math.floor(fondos[0].length / 2)]].t,
     };
+    // Tronco hacia un lado al bajar. Positivo = hacia su izquierda. Restar lo de pie cancela un teléfono torcido.
+    const ladeo = (i) => inclinacionTronco(c[i].puntos) * Math.sign(c[i].puntos[23].x - c[i].puntos[24].x);
+    const recto = mediana(dePie.map(ladeo));
+    const porVez = fondos.map((f) => mediana(f.map(ladeo)) - recto);
+    medidas.tronco_lado = { valor: mediana(porVez), porVez, t: medidas.desvio_cadera.t };
   }
   return { valido: true, repeticiones: fondos.length, medidas };
 }
 
 function sentadillaLado(c, l) {
-  const { fondos } = repeticiones(c);
+  const { fondos, dePie, pierna } = repeticiones(c);
   if (!fondos.length) return invalido('No vi ninguna sentadilla. Empieza de pie, baja despacio y vuelve a subir.');
   const abajo = fondos.flat();
   const flexion = (i) => doblez(...PIERNA(l).map((k) => c[i].puntos[k]));
   const t = c[fondos[0][Math.floor(fondos[0].length / 2)]].t;
+  // Talón: cuánto sube respecto a la punta del pie, comparado con estar de pie.
+  const pie = [P.talon[l], P.punta[l]];
+  const alza = (i) => ((c[i].puntos[pie[1]].y - c[i].puntos[pie[0]].y) / pierna) * 100;
+  const conPie = (is) => is.filter((i) => seVe(c[i].puntos, pie));
+  const plano = conPie(dePie);
+  const porVez = plano.length ? fondos.map(conPie).filter((f) => f.length).map((f) => mediana(f.map(alza)) - mediana(plano.map(alza))) : [];
   return {
     valido: true,
     repeticiones: fondos.length,
     medidas: {
-      flexion_rodilla: { valor: mediana(abajo.map(flexion)), t },
+      flexion_rodilla: { valor: mediana(abajo.map(flexion)), t, lado: l },
       tronco_adelante: { valor: mediana(abajo.map((i) => Math.abs(inclinacionTronco(c[i].puntos)))), t },
+      ...(porVez.length ? { talon: { valor: mediana(porVez), porVez, t } } : {}),
     },
   };
 }
@@ -173,39 +186,71 @@ function pasosFrente(c) {
   if (pasos.izq.length < 2 || pasos.der.length < 2) return invalido('No vi suficientes pasos. Apoya el teléfono para que no se mueva y da 6 pasos o más.');
   const medidas = {};
   const haciaApoyo = {};
+  const caida = {};
   for (const l of LADOS) {
     const cs = pasos[l].flat();
     const angulos = cs.map((i) => anguloFrontal(c[i].puntos, l));
-    const valor = mediana(angulos);
+    // Un valor por paso: así un solo paso raro no cambia el resultado.
+    const porVez = pasos[l].map((paso) => mediana(paso.map((i) => anguloFrontal(c[i].puntos, l))));
+    const valor = mediana(porVez);
     const extremo = valor >= 0 ? Math.max(...angulos) : Math.min(...angulos);
-    medidas[`frontal_${l}`] = { valor, t: c[cs[angulos.indexOf(extremo)]].t };
-    haciaApoyo[l] = mediana(cs.map((i) => {
-      const p = c[i].puntos;
-      return inclinacionTronco(p) * Math.sign(p[P.cadera[l]].x - p[P.cadera[otro(l)]].x);
-    }));
+    medidas[`frontal_${l}`] = { valor, porVez, t: c[cs[angulos.indexOf(extremo)]].t };
+    const porPaso = (f) => pasos[l].map((paso) => mediana(paso.map((i) => f(c[i].puntos))));
+    haciaApoyo[l] = porPaso((p) => inclinacionTronco(p) * Math.sign(p[P.cadera[l]].x - p[P.cadera[otro(l)]].x));
+    caida[l] = porPaso((p) => caidaCadera(p, l));
   }
-  // Promediar ambos lados cancela un teléfono torcido.
-  medidas.balanceo = { valor: (haciaApoyo.izq + haciaApoyo.der) / 2, t: medidas.frontal_izq.t };
+  // Un teléfono torcido suma en un lado y resta en el otro: promediar ambos lo cancela.
+  const sinTorcer = ({ izq, der }) => {
+    const torcido = (mediana(izq) - mediana(der)) / 2;
+    return { valor: (mediana(izq) + mediana(der)) / 2, porVez: [...izq.map((v) => v - torcido), ...der.map((v) => v + torcido)], t: medidas.frontal_izq.t };
+  };
+  medidas.balanceo = sinTorcer(haciaApoyo);
+  medidas.caida_cadera = sinTorcer(caida);
   // Esto no se puede separar de un teléfono torcido; se avisa en el resultado.
-  medidas.inclinacion_fija = { valor: (haciaApoyo.izq - haciaApoyo.der) / 2, t: medidas.frontal_izq.t };
+  medidas.inclinacion_fija = { valor: (mediana(haciaApoyo.izq) - mediana(haciaApoyo.der)) / 2, t: medidas.frontal_izq.t };
   return { valido: true, repeticiones: pasos.izq.length + pasos.der.length, medidas };
 }
 
-function pasosLado(c) {
+/** Diferencia entre los pasos de una pierna y los de la otra, en % de lo que dura un paso. */
+function ritmoDesigual(c, cruces) {
+  // Se pisa cuando los pies están más separados. El cruce de las piernas no sirve: cojeando, cae siempre a mitad de camino.
+  const pisadas = cruces.slice(1).map((fin, i) => c.filter((x) => x.t > cruces[i] && x.t < fin)
+    .map((x) => ({ t: x.t, s: Math.abs(x.puntos[27].x - x.puntos[28].x) }))
+    .reduce((m, x) => (x.s > m.s ? x : m), { s: -1 }).t);
+  if (pisadas.some((t) => t == null)) return null;
+  const dura = pisadas.slice(1).map((t, i) => t - pisadas[i]);
+  // Pasos de menos de 0,25 s no son reales: el detector confundió las piernas.
+  if (dura.length < 4 || dura.some((d) => d < 0.25)) return null;
+  const [a, b] = [0, 1].map((r) => mediana(dura.filter((_, i) => i % 2 === r)));
+  return (Math.abs(a - b) / ((a + b) / 2)) * 100;
+}
+
+function pasosLado(c, l) {
   const cruces = [];
   let signo = 0;
+  let ultimo = 0; // última vez que las piernas estaban claramente separadas
   for (const { t, puntos: p } of c) {
     const s = (p[27].x - p[28].x) / largoPierna(p, 'izq');
     if (Math.abs(s) < 0.15) continue;
-    if (signo && Math.sign(s) !== signo) cruces.push(t);
+    if (signo && Math.sign(s) !== signo) cruces.push((ultimo + t) / 2);
     signo = Math.sign(s);
+    ultimo = t;
   }
   if (cruces.length < 3) return invalido('No vi suficientes pasos. Cruza por delante del teléfono dando 6 pasos o más.');
   const t = c[Math.floor(c.length / 2)].t;
+  // La pierna cercana, solo mientras camina: lo más doblada (en el aire) y lo más estirada (apoyada).
+  const andando = c.filter((x) => x.t >= cruces[0] && x.t <= cruces.at(-1));
+  const flexion = andando.map((x) => doblez(...PIERNA(l).map((k) => x.puntos[k])));
+  const cuando = (v) => andando[flexion.reduce((m, f, i) => (Math.abs(f - v) < Math.abs(flexion[m] - v) ? i : m), 0)].t;
+  const dobla = percentil(flexion, 0.93); const estira = percentil(flexion, 0.1);
+  const desigual = ritmoDesigual(c, cruces);
   return {
     valido: true,
     repeticiones: cruces.length,
     medidas: {
+      rodilla_dobla: { valor: dobla, t: cuando(dobla), lado: l },
+      rodilla_estira: { valor: estira, t: cuando(estira), lado: l },
+      ...(desigual == null ? {} : { ritmo_desigual: { valor: desigual, t } }),
       cadencia: { valor: (60 * (cruces.length - 1)) / (cruces.at(-1) - cruces[0]), t },
       tronco_adelante: { valor: mediana(c.map((x) => Math.abs(inclinacionTronco(x.puntos)))), t },
     },

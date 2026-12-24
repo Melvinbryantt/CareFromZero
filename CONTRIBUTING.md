@@ -26,6 +26,7 @@ npm test
 | `src/analisis/geometria.js` | Ángulos y distancias |
 | `src/analisis/analisis.js` | Detecta pasos y sentadillas, y los mide |
 | `src/analisis/hallazgos.js` | Umbrales y explicaciones |
+| `src/analisis/mapa.js` | Resumen del cuerpo por zonas |
 | `src/analisis/plan.js` | Elige los ejercicios |
 | `src/informe/` | Abre el informe en PDF y las imágenes, y busca frases útiles |
 | `src/ia/caso.js` | Lo que se puede compartir con una IA, y las reglas que recibe |
@@ -40,7 +41,7 @@ Lo que está en `analisis/` no depende del navegador, así que se prueba con `np
 
 - Comparar las medidas con un sistema de laboratorio o con la valoración de un fisioterapeuta.
 - Probar en más teléfonos, ropa, cuerpos, tonos de piel y ayudas para caminar.
-- Medir la caída de la cadera al apoyar una pierna.
+- Comprobar las medidas de cadera, talón y ritmo de los pasos: son las más nuevas y las menos seguras.
 - Comparar videos de la misma persona a lo largo de las semanas, guardando solo números y con su permiso.
 - Animaciones de los ejercicios.
 - Posturas al dormir y al sentarse, empezando por consejos y sin video.
