@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analizar } from '../src/analisis/analisis.js';
 import { buscarHallazgos } from '../src/analisis/hallazgos.js';
+import { separar } from '../src/analisis/partes.js';
 import { mapaDelCuerpo } from '../src/analisis/mapa.js';
 import { crearPlan } from '../src/analisis/plan.js';
 import { ACTIVIDADES } from '../src/datos/actividades.js';
@@ -185,4 +186,46 @@ test('el mapa distingue señal, sin señal y sin mirar', () => {
 test('un video de lado no da la rodilla por mirada', () => {
   const m = mapaDelCuerpo({ caminar_lado: analizar(deLado(), act('caminar_lado')) }, []);
   assert.deepEqual(m.filter((z) => z.zona.startsWith('rodilla')).map((z) => z.estado), ['sinver', 'sinver']);
+});
+
+/** Pega trozos uno detrás de otro, con un segundo girándose entre medias. */
+function seguidos(...trozos) {
+  const r = []; let t = 0;
+  for (const z of trozos) {
+    for (const q of z) { r.push({ t, puntos: q.puntos }); t += 1 / FPS; }
+    for (let i = 0; i < FPS; i++) { // medio de lado: ni de frente ni de lado
+      const p = persona(); for (const [a, b] of [[11, 12], [23, 24]]) { p[a].x = 0.56; p[b].x = 0.44; }
+      r.push({ t, puntos: p }); t += 1 / FPS;
+    }
+  }
+  return r;
+}
+const mover = (c, f) => c.map((q, i) => ({ t: q.t, puntos: q.puntos.map((p) => ({ ...p, ...f(p, i / c.length) })) }));
+const deEspaldas = (c) => mover(c, (p) => ({ x: 1 - p.x }));
+
+test('un solo video: separa sentadillas, caminar de frente y cruzar en los dos sentidos', () => {
+  const cruza = (s) => mover(deLado(), (p, a) => ({ x: p.x + s * (a - 0.5) * 2 }));
+  const v = seguidos(caminar({ metidaDer: 14 }), sentadillas(() => ({})), cruza(1), cruza(-1));
+  const { partes } = separar(v);
+  assert.deepEqual(partes.map((p) => p.id), ['caminar_frente', 'sentadilla_frente', 'caminar_lado', 'caminar_lado']);
+  assert.equal(partes[1].resultado.repeticiones, 3);
+  assert.ok(Math.abs(partes[0].resultado.medidas.frontal_der.valor - 14) < 2);
+  for (const p of partes) for (const m of Object.values(p.resultado.medidas)) assert.ok(m.t >= p.desde && m.t <= p.hasta);
+});
+
+test('un solo video: caminar y ponerse en cuclillas sin pausa de giro', () => {
+  const v = [...caminar(), ...sentadillas(() => ({}))].map((q, i) => ({ ...q, t: i / FPS }));
+  assert.deepEqual(separar(v).partes.map((p) => p.id), ['caminar_frente', 'sentadilla_frente']);
+});
+
+test('un solo video: distingue subir, bajar y acercarse', () => {
+  const sube = deEspaldas(mover(caminar(), (p, a) => ({ y: p.y - 0.4 * a })));
+  const baja = mover(caminar(), (p, a) => ({ y: p.y + 0.4 * a }));
+  const acerca = mover(caminar(), (p, a) => ({ x: 0.5 + (p.x - 0.5) * (1 + a), y: 0.5 + (p.y - 0.5) * (1 + a) }));
+  assert.deepEqual(separar(seguidos(sube, baja, acerca)).partes.map((p) => p.id), ['subir', 'bajar', 'caminar_frente']);
+});
+
+test('un solo video sin movimiento no inventa partes', () => {
+  assert.deepEqual(separar(cuadros(6, () => ({}))).partes, []);
+  assert.deepEqual(separar([]).partes, []);
 });

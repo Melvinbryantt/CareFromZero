@@ -27,6 +27,10 @@ npm test
 | `src/analisis/analisis.js` | Detecta pasos y sentadillas, y los mide |
 | `src/analisis/hallazgos.js` | Umbrales y explicaciones |
 | `src/analisis/mapa.js` | Resumen del cuerpo por zonas |
+| `src/analisis/partes.js` | Separa los movimientos de un solo video |
+| `src/analisis/encuadre.js` | Comprueba si se ve a la persona entera antes de grabar |
+| `src/camara.js`, `src/voz.js` | Grabar desde la página y guía por voz |
+| `src/progreso.js` | Lo único que se guarda, y cómo se compara |
 | `src/analisis/plan.js` | Elige los ejercicios |
 | `src/informe/` | Abre el informe en PDF y las imágenes, y busca frases útiles |
 | `src/ia/caso.js` | Lo que se puede compartir con una IA, y las reglas que recibe |
@@ -42,7 +46,7 @@ Lo que está en `analisis/` no depende del navegador, así que se prueba con `np
 - Comparar las medidas con un sistema de laboratorio o con la valoración de un fisioterapeuta.
 - Probar en más teléfonos, ropa, cuerpos, tonos de piel y ayudas para caminar.
 - Comprobar las medidas de cadera, talón y ritmo de los pasos: son las más nuevas y las menos seguras.
-- Comparar videos de la misma persona a lo largo de las semanas, guardando solo números y con su permiso.
+- Probar "Un solo video con todo" con videos reales y contar qué movimientos confunde (sin compartir el video).
 - Animaciones de los ejercicios.
 - Posturas al dormir y al sentarse, empezando por consejos y sin video.
 - Otros idiomas.

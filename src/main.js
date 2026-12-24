@@ -4,19 +4,25 @@ import { ACTIVIDADES } from './datos/actividades.js';
 import { EJERCICIOS } from './datos/ejercicios.js';
 import { ALERTAS } from './datos/seguridad.js';
 import { DIAGNOSTICOS, EVITAR } from './datos/diagnosticos.js';
-import { verMedida, enPalabras } from './datos/medidas.js';
+import { MEDIDAS, verMedida, enPalabras } from './datos/medidas.js';
 import { numero, aKilos, deKilos, metrosACm, piesACm, cmAPies, verPeso, verAltura } from './datos/unidades.js';
 import { textoDelCaso, mensajeParaIA, archivoDelCaso, MAX_IMAGENES } from './ia/caso.js';
 import { dibujoEjercicio, dibujoGrabacion, dibujoAngulos, dibujoEjemplo, dibujoCuerpo, piernaEjemplo, RODILLA, portada } from './dibujos.js';
 import { leerArchivos } from './informe/archivos.js';
 import { resumirInforme, pistasDelInforme } from './informe/texto.js';
-import { leerVideo } from './pose.js';
+import { GUION_TODO, VOZ_TODO, VOZ_ESCALERA, FIN_SIN_ESCALERA, vozDe } from './datos/guion.js';
+import { leerVideo, detectorEnVivo, MAX_TODO } from './pose.js';
+import { decir, callar, hayVoz } from './voz.js';
+import { leerProgreso, guardarProgreso, borrarProgreso, anotar, medidasParaGuardar, cambios, dolorAhora, serieDolor, hoy } from './progreso.js';
+import { encuadre } from './analisis/encuadre.js';
+import { grabarConCamara, hayCamara } from './camara.js';
 import { analizar } from './analisis/analisis.js';
+import { separar } from './analisis/partes.js';
 import { buscarHallazgos } from './analisis/hallazgos.js';
 import { mapaDelCuerpo } from './analisis/mapa.js';
 import { crearPlan } from './analisis/plan.js';
 
-// Todo vive en la memoria de esta pestaña. Al cerrarla, se borra.
+// Todo vive en la memoria de esta pestaña y se borra al cerrarla. La única excepción es progreso.js.
 const estado = { datos: { alertas: [], diagnosticos: [], evitar: [], dolor: 3, imagenes: [], pistas: {} }, resultados: {}, videos: {} };
 const app = document.querySelector('#app');
 const $ = (s) => app.querySelector(s);
@@ -78,7 +84,7 @@ function inicio() {
   pantalla(`
     <section class="heroe"><div><h1>${t('¿Te duele la rodilla? Mira cómo te mueves')}</h1>
       <p>${t('Grábate con tu teléfono. La página mira cómo se mueven tus piernas y te da ejercicios para empezar en casa. Es gratis.')}</p>
-      <button class="grande" data-ir="seguir">${t('Empezar')}</button></div>${portada}</section>
+      <div class="fila"><button class="grande" data-ir="seguir">${t('Empezar')}</button>${leerProgreso().length ? `<button class="segundo" data-ir="progreso">${t('Ver mi progreso')}</button>` : ''}</div></div>${portada}</section>
     <section class="banda prueba-ya"><div>${dibujoEjemplo(t('Dibujo de unas piernas de frente, con puntos en la cadera, la rodilla y el tobillo'))}</div>
       <div><h2>${t('Esto es lo que mira')}</h2><p>${t('Mueve la rodilla del dibujo y lee lo que te diría la página.')}</p>
         ${elegir('ejemplo', [['adentro', t('Adentro')], ['recta', t('Recta')], ['afuera', t('Afuera')]], 'recta')}
@@ -92,7 +98,7 @@ function inicio() {
     <section class="banda muestra"><div><h2>${t('Ejercicios que se entienden')}</h2><p>${t('Cada uno trae su dibujo y te dice cuántas veces hacerlo. Por ejemplo:')}</p>
       <h3>${t(silla.nombre)}</h3><p class="dosis">${t(silla.dosis)}</p><p>${t(silla.como)}</p></div>${dibujoEjercicio('silla', t(silla.nombre))}</section>
     <section class="banda rosa"><div class="dos">
-      <div><h2>${t('Tu video se queda contigo')}</h2><p>${t('El video no se envía a nadie. Se mira dentro de tu teléfono o computadora, y al cerrar la página se borra todo.')}</p></div>
+      <div><h2>${t('Tu video se queda contigo')}</h2><p>${t('El video no se envía a nadie. Se mira dentro de tu teléfono o computadora, y se borra al cerrar la página. Solo se guarda tu progreso, si tú lo pides.')}</p></div>
       <div><h2>${t('Ayuda, pero no es un médico')}</h2><p>${t('Una cámara no puede ver por dentro de tu rodilla. Si puedes ir a un médico o fisioterapeuta, ve y enséñale tu resultado.')}</p></div>
     </div></section>
     <section class="banda preguntas"><h2>${t('Preguntas')}</h2><div>
@@ -102,7 +108,7 @@ function inicio() {
       ${pregunta(t('¿Quién revisó los ejercicios?'), t('Son ejercicios comunes para el muslo y la cadera, apoyados en estudios publicados. Todavía no los ha revisado un profesional de la salud.'))}</div></section>
     <section class="banda ayudar"><div><h2>${t('¿Eres fisioterapeuta, médico o programador?')}</h2><p>${t('Este proyecto es abierto y necesita quien lo revise y lo mejore.')}</p>
       <p><a href="https://github.com/Melvinbryantt/CareFromZero/blob/main/docs/para-profesionales.md" target="_blank" rel="noopener">${t('Revisar como profesional')}</a><a href="https://github.com/Melvinbryantt/CareFromZero/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">${t('Ayudar con el código')}</a></p></div>
-      <button class="grande" data-ir="seguir">${t('Empezar')}</button></section>`, { ancha: true, volver: inicio, acciones: { seguir: seguridad } });
+      <button class="grande" data-ir="seguir">${t('Empezar')}</button></section>`, { ancha: true, volver: inicio, acciones: { seguir: seguridad, progreso: () => progreso() } });
 
   const explicar = { // las mismas frases que salen en un resultado real
     adentro: [t('Tu rodilla izquierda se va hacia adentro'), t('Cuando apoyas el peso, esa rodilla se acerca a la otra. Eso puede cargar más un lado de la rodilla. Mucha gente se mueve así y no le duele.')],
@@ -308,39 +314,216 @@ function videos() {
       <li>${t('Apoya el teléfono en una silla o mesa, acostado, para que no se mueva.')}</li>
       <li>${t('Tienen que verse tu cabeza y tus pies todo el tiempo.')}</li>
       <li>${t('Usa pantalón corto o ropa pegada.')}</li>
-      <li>${t('Graba menos de 30 segundos. Si te duele más de 5 de 10, para.')}</li></ul></div>
+      <li>${t('Si te duele más de 5 de 10, para.')}</li></ul></div>
+    <section class="todo"><h2>${t('Un solo video con todo')}</h2>
+      <p>${t('Haz varios movimientos seguidos, en el orden que quieras. Yo reconozco cada uno.')}</p>
+      <ol>${guionTodo()}</ol>
+      ${botonesVideo('todo')}</section>
+    <h2>${t('O un video por movimiento')}</h2>
     ${ACTIVIDADES.map((a) => {
       const r = estado.resultados[a.id];
       return `<section class="prueba"><div>${dibujoGrabacion(a.id, t('Así tienes que verte en la pantalla'))}</div><div>
         <h2>${t(a.nombre)}</h2>
         ${r ? `<p class="estado ${r.valido ? 'bien' : 'mal'}">${r.valido ? contado(a, r.repeticiones) : t(r.motivo)}</p>` : ''}
         <ol>${a.pasos.map((p) => `<li>${t(p)}</li>`).join('')}</ol>
-        <div class="fila">
-          <label class="boton solotactil">${t('Grabar ahora')}<input class="archivo" type="file" accept="video/*" capture="environment" data-act="${a.id}"></label>
-          <label class="boton segundo">${t('Elegir un video')}<input class="archivo" type="file" accept="video/*" data-act="${a.id}"></label>
-        </div></div></section>`;
+        ${botonesVideo(a.id)}</div></section>`;
     }).join('')}
     <div class="fila final"><button data-ir="ver" ${listos ? '' : 'disabled'}>${t('Ver mi resultado')}</button><button class="segundo" data-ir="atras">${t('Atrás')}</button></div>
     ${listos ? '' : `<p class="nota">${t('El botón se activa cuando tengas un video listo.')}</p>`}`, { paso: 4, volver: videos, acciones: { ver: resultado, atras: () => diagnostico() } });
-  app.querySelectorAll('.archivo').forEach((i) => { i.onchange = () => i.files[0] && procesar(ACTIVIDADES.find((a) => a.id === i.dataset.act), i.files[0]); });
+  const usar = (id, archivo) => (id === 'todo' ? procesarTodo(archivo) : procesar(ACTIVIDADES.find((a) => a.id === id), archivo));
+  app.querySelectorAll('.archivo').forEach((i) => { i.onchange = () => i.files[0] && usar(i.dataset.act, i.files[0]); });
+  app.querySelectorAll('[data-grabar]').forEach((b) => { b.onclick = () => grabar(b.dataset.grabar, (archivo) => usar(b.dataset.grabar, archivo)); });
 }
 
-async function procesar(act, archivo) {
+const guionTodo = () => GUION_TODO.map((p) => `<li>${t(p)}</li>`).join('') + `<li>${t('Sáltate lo que te duela. Tienes hasta {n} segundos.', { n: MAX_TODO })}</li>`;
+const botonesVideo = (id) => `<div class="fila">
+  ${hayCamara() ? `<button data-grabar="${id}">${t('Grabar ahora')}</button>` : ''}
+  <label class="boton segundo">${t('Elegir un video')}<input class="archivo" type="file" accept="video/*" data-act="${id}"></label></div>`;
+
+/** Graba desde la propia página. El video se queda en la memoria de esta pestaña. */
+async function grabar(id, usar) {
+  const act = ACTIVIDADES.find((a) => a.id === id);
+  let camara = null; let delante = true;
+  const salir = () => { callar(); camara?.cerrar(); camara = null; };
+  const hablar = (texto) => { if ($('#letrero')) $('#letrero').textContent = texto; if ($('#voz')?.checked) decir(texto); };
+  const DI = { nadie: t('No te veo. Ponte delante del teléfono.'), pies: t('Aléjate un poco. No se te ven los pies.'), cabeza: t('Aléjate un poco. No se te ve la cabeza.'),
+    centro: t('Ponte en el centro.'), cerca: t('Acércate un poco.'), bien: t('Así se te ve bien. Empezamos.') };
+
+  /** Mira la cámara hasta que la persona se vea entera un par de segundos. Si no puede mirar, sigue sin ayuda. */
+  const colocarse = async (mia, saltar) => {
+    let detector;
+    try { detector = await detectorEnVivo(); } catch (e) { console.warn('Sin ayuda para colocarse', e); return false; }
+    try {
+      let bien = 0; let dicho = null; let cuando = 0; let igual = 0; let anterior = null;
+      while (camara === mia && !saltar.ya) {
+        const estadoAhora = encuadre(detector.mirar($('#vivo')), !act || act.tipo === 'sentadilla');
+        bien = estadoAhora === 'bien' ? bien + 1 : 0;
+        igual = estadoAhora === anterior ? igual + 1 : 0;
+        anterior = estadoAhora;
+        if (bien >= 6) { $('#aviso').textContent = DI.bien; hablar(DI.bien); return true; }
+        // Solo habla si lo mismo dura casi un segundo, y lo repite cada 6.
+        if (estadoAhora !== 'bien' && igual >= 2 && (estadoAhora !== dicho || performance.now() - cuando > 6000)) {
+          dicho = estadoAhora; cuando = performance.now();
+          $('#aviso').textContent = DI[estadoAhora]; hablar(DI[estadoAhora]);
+        }
+        await new Promise((ok) => setTimeout(ok, 300));
+      }
+      return Boolean(saltar.ya);
+    } finally { detector.cerrar(); }
+  };
+
+  const saltar = {};
+  pantalla(`<h1>${act ? t(act.nombre) : t('Un solo video con todo')}</h1>
+    <ol class="lista" id="pasos">${act ? act.pasos.map((p) => `<li>${t(p)}</li>`).join('') : guionTodo()}</ol>
+    <div class="opciones" id="ajustes">
+      ${hayVoz() ? `<label class="opcion"><input type="checkbox" id="voz" checked><span>${t('Guía por voz: te digo cómo colocarte y qué toca. Sube el volumen.')}</span></label>` : `<p class="nota">${t('Este navegador no tiene voz en español. Las indicaciones salen en letras grandes sobre el video.')}</p>`}
+      ${act ? '' : `<label class="opcion"><input type="checkbox" id="escalera"><span>${t('Tengo una escalera a la vista del teléfono')}</span></label>`}</div>
+    <div class="camara"><video id="vivo" muted playsinline autoplay></video><p id="cuenta"></p><p id="letrero"></p></div>
+    <p role="status" id="aviso">${t('Tu navegador te pedirá permiso para usar la cámara.')}</p>
+    <div class="fila"><button data-ir="empezar" id="empezar" disabled>${t('Empezar')}</button><button data-ir="saltar" id="saltar" hidden>${t('Empezar sin esperar')}</button><button data-ir="parar" id="parar" hidden>${t('Terminar')}</button>
+      <button class="segundo" data-ir="girar" id="girar" disabled>${t('Cambiar de cámara')}</button><button class="segundo" data-ir="atras">${t('Cancelar')}</button></div>`, { acciones: {
+    atras() { salir(); videos(); },
+    async girar() { delante = !delante; await abrir(); },
+    parar: () => camara?.parar(),
+    saltar: () => { saltar.ya = true; },
+    async empezar() {
+      const mia = camara;
+      const escalera = $('#escalera')?.checked;
+      const guion = act ? vozDe(act) : escalera ? [...VOZ_TODO, VOZ_ESCALERA] : VOZ_TODO;
+      $('#empezar').hidden = $('#girar').hidden = $('#ajustes').hidden = $('#pasos').hidden = true;
+      window.scrollTo(0, 0);
+      $('#saltar').hidden = false;
+      $('#aviso').textContent = t('Ponte en tu sitio. Te aviso cuando se te vea bien.');
+      hablar($('#aviso').textContent); // tiene que ser dentro del toque: algunos teléfonos no dejan hablar si no
+      const poner = (texto) => { if (camara === mia && $('#cuenta')) $('#cuenta').textContent = texto; };
+      try {
+        const visto = await colocarse(mia, saltar);
+        if (camara !== mia) return;
+        $('#saltar').hidden = true;
+        if (!visto) $('#aviso').textContent = t('Ponte en tu sitio. Suena un pitido al empezar y otro al terminar.');
+        let toca = 0;
+        const archivo = await mia.grabar({ espera: visto && !saltar.ya ? 5 : 10, maximo: act ? 30 : escalera ? MAX_TODO : FIN_SIN_ESCALERA, cuenta: poner,
+          alEmpezar: () => { $('#parar').hidden = false; $('#parar').focus(); },
+          alSegundo: (s) => {
+            if (camara !== mia || !guion[toca] || s < guion[toca].s) return;
+            const texto = t(guion[toca++].texto);
+            $('#aviso').textContent = texto; hablar(texto);
+          } });
+        if (camara !== mia || !archivo) return;
+        hablar(t('Listo. Ya puedes venir.'));
+        camara.cerrar(); camara = null;
+        revisar(archivo, () => grabar(id, usar), usar);
+      } catch (e) {
+        console.error(e);
+        if (camara !== mia) return;
+        salir();
+        fallo();
+      }
+    },
+  } });
+  const fallo = () => {
+    if (!$('#vivo')) return;
+    $('#aviso').textContent = t('No pude usar la cámara. Revisa el permiso del navegador, o graba con la cámara de tu teléfono y elige ese video.');
+    $('#empezar').hidden = false; $('#empezar').disabled = true; $('#parar').hidden = $('#saltar').hidden = true;
+  };
+  const abrir = async () => {
+    salir();
+    const vivo = $('#vivo');
+    $('#empezar').disabled = $('#girar').disabled = true;
+    try {
+      const nueva = await grabarConCamara(vivo, delante);
+      if (!vivo.isConnected) { nueva.cerrar(); return; }
+      camara = nueva;
+      vivo.classList.toggle('espejo', delante);
+      $('#empezar').disabled = $('#girar').disabled = false;
+      $('#aviso').textContent = t('Apoya el teléfono y pulsa "Empezar".');
+    } catch (e) { console.error(e); fallo(); if ($('#girar')) $('#girar').disabled = false; }
+  };
+  await abrir();
+}
+
+function revisar(archivo, repetir, usar) {
+  const url = URL.createObjectURL(archivo);
+  const y = (f) => () => { URL.revokeObjectURL(url); f(); };
+  pantalla(`<h1>${t('¿Se te ve bien?')}</h1><p>${t('Tienen que verse tu cabeza y tus pies todo el tiempo.')}</p>
+    <video class="foto" src="${url}" controls playsinline></video>
+    <div class="fila"><button data-ir="usar">${t('Usar este video')}</button><button class="segundo" data-ir="repetir">${t('Repetir')}</button><button class="segundo" data-ir="atras">${t('Cancelar')}</button></div>
+    <p class="nota">${t('El video no se guarda: se borra al cerrar esta página.')}</p>`, { acciones: { usar: y(() => usar(archivo)), repetir: y(repetir), atras: y(videos) } });
+}
+
+/** Un video y varios movimientos: cada resultado apunta a su parte del mismo video. */
+async function procesarTodo(archivo) {
+  const video = await leer(archivo, MAX_TODO);
+  if (video) reconocido(video, separar(video.cuadros, video.aspecto));
+}
+
+const minuto = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+async function reconocido(video, { partes, motivos }) {
+  const aviso = `${motivos.map((m) => `<p class="aviso">${t('Vi sentadillas que no pude medir.')} ${t(m)}</p>`).join('')}${video.recortado ? `<p class="aviso">${t('El video era largo: solo miré los primeros {n} segundos.', { n: MAX_TODO })}</p>` : ''}`;
+  if (!partes.length) {
+    video.cerrar();
+    pantalla(`<h1>${t('No reconocí ningún movimiento')}</h1>${aviso}<p>${t('Comprueba que el teléfono no se movió y que se te ve de la cabeza a los pies. Camina 6 pasos o más, y quédate quieto 2 segundos antes de cada sentadilla.')}</p>
+      <div class="fila"><button data-ir="atras">${t('Volver a los videos')}</button></div>`, { acciones: { atras: videos } });
+    return;
+  }
+  // Si un movimiento sale varias veces, se usa el rato con más repeticiones.
+  const mejor = (id) => partes.filter((p) => p.id === id).reduce((a, b) => (b.resultado.repeticiones > a.resultado.repeticiones ? b : a));
+  const opciones = (id) => (['caminar_frente', 'subir', 'bajar'].includes(id) ? ['caminar_frente', 'subir', 'bajar'] : [id]);
+  pantalla(`<h1>${t('Esto reconocí')}</h1><p>${t('Si me equivoqué en algo, cámbialo aquí.')}</p>${aviso}
+    ${partes.map((p, i) => `<section class="parte"><img class="foto" alt="" hidden><label class="campo">${t('Del {a} al {b}', { a: minuto(p.desde), b: minuto(p.hasta) })}
+      <select data-parte="${i}">${opciones(p.id).map((id) => `<option value="${id}" ${id === p.id && mejor(p.id) === p ? 'selected' : ''}>${t(ACTIVIDADES.find((a) => a.id === id).nombre)}</option>`).join('')}
+      <option value="" ${mejor(p.id) === p ? '' : 'selected'}>${t('No usar esta parte')}</option></select></label></section>`).join('')}
+    <p role="alert" id="error"></p>
+    <div class="fila"><button data-ir="seguir">${t('Está bien')}</button><button class="segundo" data-ir="atras">${t('Descartar este video')}</button></div>`, { acciones: {
+    atras() { video.cerrar(); videos(); },
+    seguir() {
+      const usadas = {};
+      app.querySelectorAll('[data-parte]').forEach((s) => {
+        const p = partes[s.dataset.parte];
+        if (s.value && !(usadas[s.value]?.resultado.repeticiones >= p.resultado.repeticiones)) usadas[s.value] = p;
+      });
+      const lista = Object.entries(usadas);
+      if (!lista.length) { error(t('Deja al menos una parte, o descarta el video.')); return; }
+      let quedan = lista.length; // el video se cierra cuando ya nadie lo usa
+      for (const [id, p] of lista) {
+        estado.videos[id]?.cerrar();
+        estado.resultados[id] = p.resultado;
+        estado.videos[id] = { foto: video.foto, hoja: (ts) => video.hoja(ts, [p.desde, p.hasta]), cerrar: () => { if (!--quedan) video.cerrar(); } };
+      }
+      videos();
+    },
+  } });
+  const fotos = [...app.querySelectorAll('.parte img')];
+  for (const [i, p] of partes.entries()) {
+    if (!fotos[i].isConnected) return;
+    try { fotos[i].src = await video.foto(Object.values(p.resultado.medidas)[0].t); fotos[i].hidden = false; } catch (e) { console.warn('Sin foto', e); }
+  }
+}
+
+/** Lee el video enseñando el avance. Devuelve null si no se pudo, y ya lo ha explicado. */
+async function leer(archivo, maximo) {
   pantalla(`<h1>${t('Mirando tu video…')}</h1><p>${t('Tarda uno o dos minutos. No cierres esta página.')}</p>
     <progress id="barra" max="1" value="0" aria-label="${t('Avance')}"></progress><canvas></canvas>`);
   try {
-    const video = await leerVideo(archivo, $('canvas'), (v) => { $('#barra').value = v; });
-    const r = analizar(video.cuadros, act, video.aspecto);
-    estado.videos[act.id]?.cerrar();
-    delete estado.videos[act.id];
-    estado.resultados[act.id] = r;
-    if (r.valido) estado.videos[act.id] = video; else video.cerrar();
-    videos();
+    return await leerVideo(archivo, $('canvas'), (v) => { $('#barra').value = v; }, maximo);
   } catch (e) {
     console.error(e);
     pantalla(`<h1>${t('No pude abrir este video')}</h1><p>${t('Prueba con otro video, mejor en formato MP4. Comprueba también que tienes internet: hace falta la primera vez.')}</p>
       <div class="fila"><button data-ir="atras">${t('Volver a los videos')}</button></div>`, { acciones: { atras: videos } });
+    return null;
   }
+}
+
+async function procesar(act, archivo) {
+  const video = await leer(archivo);
+  if (!video) return;
+  const r = analizar(video.cuadros, act, video.aspecto);
+  estado.videos[act.id]?.cerrar();
+  delete estado.videos[act.id];
+  estado.resultados[act.id] = r;
+  if (r.valido) estado.videos[act.id] = video; else video.cerrar();
+  videos();
 }
 
 /** El cuerpo por zonas, con lo que vio, lo que está sin señal y lo que falta por mirar. */
@@ -351,6 +534,49 @@ function mapaHTML(hallazgos) {
     sinver: (z) => t('Falta por mirar. Graba: {video}.', { video: t(z === 'pies' ? 'Caminar de lado' : 'Sentadilla de frente') }) };
   return `<section class="mapa">${dibujoCuerpo(mapa, t('Tu cuerpo por zonas'))}<div><h2>${t('Tu cuerpo por zonas')}</h2><ul>${mapa.map(({ zona, estado: e }) =>
     `<li class="z-${e}"><strong>${nombre[zona]}</strong> ${di[e](zona)}</li>`).join('')}</ul><p>${t('Que no vea nada no descarta una lesión.')}</p></div></section>`;
+}
+
+const verFecha = (f) => new Date(`${f}T12:00:00`).toLocaleDateString(idioma(), { day: 'numeric', month: 'short' });
+
+/** Dolor y movimiento de una vez a otra. Lo guarda este navegador, solo si la persona lo pidió. */
+function progreso(aviso = '') {
+  const lista = leerProgreso();
+  const { cambio, semanas } = dolorAhora(lista);
+  const vistos = cambios(lista);
+  const DICE = { mejor: t('Mejor'), igual: t('Parecido'), peor: t('Ahora se nota más') };
+  const dolor = { mejor: t('Te duele menos que al empezar'), igual: t('Te duele parecido que al empezar'), peor: t('Te duele más que al empezar') };
+  const p = lista.length ? serieDolor(lista).map((q) => ({ ...q, cx: 34 + q.x * 430, cy: 150 - q.dolor * 13 })) : [];
+  const actual = lista.at(-1)?.dolor ?? estado.datos.dolor;
+  pantalla(`<h1>${cambio ? dolor[cambio] : t('Tu progreso')}</h1>
+    ${lista.length < 2 ? `<p>${t('Anota tu dolor una vez por semana. Con dos semanas ya puedes comparar.')}</p>` : ''}
+    ${cambio === 'peor' ? `<p class="aviso fuerte">${t('Haz la mitad de los ejercicios y busca que te vea un profesional.')}</p>` : ''}
+    ${semanas >= 6 && cambio === 'igual' ? `<p class="aviso">${t('Ya pasaron 6 semanas y el dolor no ha bajado. Busca que te vea un profesional.')}</p>` : ''}
+    ${p.length ? `<h2>${t('Tu dolor, de 0 a 10')}</h2><svg class="grafica" viewBox="0 0 490 185" role="img" aria-label="${lista.map((e) => `${verFecha(e.fecha)}: ${e.dolor}`).join('; ')}">
+      ${[0, 5, 10].map((n) => `<line x1="34" x2="464" y1="${150 - n * 13}" y2="${150 - n * 13}"/><text x="24" y="${155 - n * 13}" text-anchor="end">${n}</text>`).join('')}
+      <polyline points="${p.map((q) => `${q.cx},${q.cy}`).join(' ')}"/>${p.map((q) => `<circle cx="${q.cx}" cy="${q.cy}" r="6"><title>${verFecha(q.fecha)}: ${q.dolor}</title></circle>`).join('')}
+      <text x="${p[0].cx}" y="177" text-anchor="${p.length > 1 ? 'start' : 'middle'}">${verFecha(p[0].fecha)}</text>${p.length > 1 ? `<text x="464" y="177" text-anchor="end">${verFecha(p.at(-1).fecha)}</text>` : ''}</svg>` : ''}
+    ${vistos.length ? `<h2>${t('Cómo te mueves')}</h2><p>${t('Comparo tu primer video con el último.')}</p><ul class="cambios">${vistos.map((c) =>
+    `<li class="${c.cambio}"><strong>${DICE[c.cambio]}</strong> ${t(MEDIDAS[c.id][0])}${c.lado ? ` (${c.lado === 'izq' ? t('izquierda') : t('derecha')})` : ''}. <small>${t(ACTIVIDADES.find((a) => a.id === c.act).nombre)}</small></li>`).join('')}</ul>
+      <p class="nota">${t('Pon el teléfono siempre en el mismo sitio. Si lo mueves, el cambio puede ser del teléfono y no tuyo.')}</p>`
+    : lista.length ? `<p>${t('Para comparar cómo te mueves, guarda el resultado de tus videos dos veces, en días distintos.')}</p>` : ''}
+    <fieldset><legend><label for="dolor">${t('¿Cuánto te duele la rodilla en un día normal?')}</label></legend>
+      <p class="dolor"><output id="n">${actual}</output> ${t('de 10')}</p><input id="dolor" type="range" min="0" max="10" value="${actual}">
+      <div class="extremos"><span>${t('Nada')}</span><span>${t('Lo peor')}</span></div></fieldset>
+    <p role="status" id="aviso">${aviso}</p>
+    <div class="fila"><button data-ir="anotar">${t('Anotar mi dolor de hoy')}</button><button class="segundo" data-ir="grabar">${t('Hacer videos nuevos')}</button><button class="segundo" data-ir="atras">${t('Volver')}</button></div>
+    <p class="nota">${t('Se guarda solo en este navegador: la fecha, tu dolor y las medidas. Ni videos ni diagnósticos. Quien use este equipo podría verlo.')}</p>
+    ${lista.length ? `<button class="enlace" data-ir="borrar">${t('Borrar mi progreso')}</button>` : ''}`, { volver: () => progreso(), acciones: {
+    anotar() { progreso(guardarProgreso(anotar(leerProgreso(), { fecha: hoy(), dolor: Number($('#dolor').value) })) ? t('Anotado.') : t('Tu navegador no deja guardar. Puede ser una ventana privada.')); },
+    grabar: seguridad,
+    atras: () => (Object.values(estado.resultados).some((r) => r.valido) ? resultado() : inicio()),
+    borrar(e) {
+      const b = e.target;
+      if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = t('¿Seguro? Pulsa otra vez para borrarlo todo'); return; }
+      borrarProgreso();
+      progreso(t('Borrado.'));
+    },
+  } });
+  $('#dolor').oninput = (e) => { $('#n').value = e.target.value; };
 }
 
 async function resultado() {
@@ -381,6 +607,8 @@ async function resultado() {
       <li><strong>${t('Más de 3, o amanece hinchada:')}</strong> ${t('la próxima vez haz la mitad.')}</li>
       <li><strong>${t('Si empeora, o en 6 semanas sigue igual:')}</strong> ${t('busca que te vea un profesional.')}</li></ul></div>
     ${plan.despues.length ? `<h2>${t('Cuando te resulten fáciles')}</h2><p>${t('Después de dos semanas sin más dolor, prueba uno de estos:')} ${plan.despues.map((e) => t(e.nombre)).join(', ')}.</p>` : ''}
+    <div class="aviso noimprimir"><h2>${t('Mira si mejoras')}</h2><p>${t('Guarda el resultado de hoy y compáralo cada semana. Se queda solo en este navegador: la fecha, tu dolor y las medidas, sin videos.')}</p>
+      <div class="fila"><button data-ir="guardar">${t('Guardar en mi progreso')}</button></div><p role="status" id="guardado"></p></div>
     <div class="fila noimprimir"><button data-ir="imprimir">${t('Guardar o imprimir')}</button><button class="segundo" data-ir="ia">${t('Preguntarle a mi IA')}</button><button class="segundo" data-ir="atras">${t('Añadir otro video')}</button></div>
     <details><summary>${t('Datos para tu médico o fisioterapeuta')}</summary>
       <p>${t('Edad')}: ${d.edad}${d.peso ? `. ${t('Peso')}: ${verPeso(d.peso, d.unidadPeso)}` : ''}${d.estatura ? `. ${t('Altura')}: ${verAltura(d.estatura, d.unidadAltura)}` : ''}. ${t('Dolor de 0 a 10')}: ${d.dolor}.</p>
@@ -392,6 +620,10 @@ async function resultado() {
       <p class="nota">${t('Medidas en 2D con una sola cámara (MediaPipe Pose). Desvío de rodilla: ángulo de proyección frontal; positivo es hacia adentro. Puede fallar varios grados. Los límites y ejercicios aún no los ha revisado un profesional.')}</p></details>`, {
     paso: 5, volver: resultado, acciones: {
       imprimir() { $('details').open = true; window.print(); },
+      guardar() {
+        if (guardarProgreso(anotar(leerProgreso(), { fecha: hoy(), dolor: d.dolor, medidas: medidasParaGuardar(estado.resultados) }))) progreso(t('Resultado guardado.'));
+        else $('#guardado').textContent = t('Tu navegador no deja guardar. Puede ser una ventana privada.');
+      },
       ia: () => pedirIA({ datos: d, resultados: estado.resultados, hallazgos, plan }),
       tecnico: () => tecnico(resultado),
       atras: videos,
@@ -410,7 +642,7 @@ function tecnico(regreso) {
     <h1>${t('Cómo funciona por dentro')}</h1>
     <p>${t('Esta parte es para personas técnicas y profesionales. No hace falta leerla para usar la página.')}</p>
     <h2>${t('Del video a los puntos')}</h2>
-    <p>${t('El navegador toma 15 imágenes por segundo, hasta 30 segundos. En cada una, el modelo MediaPipe Pose Landmarker (full) busca 33 puntos del cuerpo. Todo corre en tu equipo con WebAssembly; de fuera solo se descarga el modelo.')}</p>
+    <p>${t('El navegador toma 15 imágenes por segundo, hasta 30 segundos (120 si es un solo video con todo). En cada una, el modelo MediaPipe Pose Landmarker (full) busca 33 puntos del cuerpo. Todo corre en tu equipo con WebAssembly; de fuera solo se descarga el modelo.')}</p>
     <p>${t('Se usan hombros, caderas, rodillas y tobillos. Cada punto se promedia con la imagen anterior y la siguiente para quitar el temblor.')}</p>
     <h2>${t('Qué quiere decir el signo del desvío de rodilla')}</h2>
     ${dibujoAngulos([t('Adentro'), t('Recta'), t('Afuera')])}
@@ -420,6 +652,7 @@ function tecnico(regreso) {
       <li>${t('En sentadillas: a media bajada, comparado con estar de pie. Más abajo el ángulo en 2D engaña.')}</li>
       <li>${t('Al caminar de lado: solo la pierna que queda más cerca del teléfono. Para mirar la otra, camina en sentido contrario.')}</li>
       <li>${t('Cada paso o sentadilla se mide por separado. Algo se señala solo si aparece en al menos 6 de cada 10.')}</li>
+      <li>${t('En un solo video con todo: los pies quietos y la cadera bajando son una sentadilla; un pie quieto y el otro avanzando, un paso. La escalera se distingue porque la cadera sube o baja en la imagen, y puede confundirse con caminar.')}</li>
       <li>${t('El balanceo compara los dos lados, y así un teléfono torcido se cancela.')}</li></ul>
     <h2>${t('Qué tan fiable es')}</h2>
     <p>${t('Es una sola cámara en 2D y puede fallar varios grados. En un estudio con 15 personas que saltaban y caían en una pierna, MediaPipe dio unos 19° más que un laboratorio 3D, aunque los cambios sí coincidían. Los límites de esta página los elegimos nosotros y no los ha validado un profesional.')}</p>

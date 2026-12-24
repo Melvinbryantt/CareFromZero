@@ -4,6 +4,7 @@ import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 const MODELO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 const CUADROS_POR_SEGUNDO = 15;
 const MAX_SEGUNDOS = 30;
+export const MAX_TODO = 120; // segundos de un video con varios movimientos
 const HUESOS = [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 
 const esperar = (el, evento) => new Promise((ok, mal) => {
@@ -58,16 +59,29 @@ function dibujar(lienzo, video, puntos) {
   for (const i of [23, 24, 25, 26, 27, 28]) { c.beginPath(); c.arc(...xy(i), c.lineWidth * 1.4, 0, 7); c.fill(); }
 }
 
-export async function leerVideo(archivo, lienzo, avance) {
+async function crearDetector() {
+  const motor = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href);
+  const crear = (delegate) => PoseLandmarker.createFromOptions(motor, {
+    baseOptions: { modelAssetPath: MODELO, delegate }, runningMode: 'VIDEO', numPoses: 1,
+  });
+  return crear('GPU').catch(() => crear('CPU'));
+}
+
+/** Para mirar la cámara en directo antes de grabar. mirar() → puntos o null */
+export async function detectorEnVivo() {
+  const detector = await crearDetector();
+  return {
+    mirar: (video) => (video.readyState >= 2 && video.videoWidth ? detector.detectForVideo(video, performance.now()).landmarks[0] ?? null : null),
+    cerrar: () => detector.close(),
+  };
+}
+
+export async function leerVideo(archivo, lienzo, avance, maximo = MAX_SEGUNDOS) {
   const video = await abrir(archivo);
   let detector;
   try {
-    const motor = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href);
-    const crear = (delegate) => PoseLandmarker.createFromOptions(motor, {
-      baseOptions: { modelAssetPath: MODELO, delegate }, runningMode: 'VIDEO', numPoses: 1,
-    });
-    detector = await crear('GPU').catch(() => crear('CPU'));
-    const fin = Math.min(video.duration, MAX_SEGUNDOS);
+    detector = await crearDetector();
+    const fin = Math.min(video.duration, maximo);
     const total = Math.floor(fin * CUADROS_POR_SEGUNDO);
     const cuadros = [];
     for (let i = 0; i < total; i++) {
@@ -83,7 +97,7 @@ export async function leerVideo(archivo, lienzo, avance) {
     return {
       cuadros,
       aspecto: video.videoWidth / video.videoHeight,
-      recortado: video.duration > MAX_SEGUNDOS,
+      recortado: video.duration > maximo,
       async foto(t) {
         await irA(video, t);
         const lienzoFoto = document.createElement('canvas');
@@ -91,8 +105,8 @@ export async function leerVideo(archivo, lienzo, avance) {
         return lienzoFoto.toDataURL('image/jpeg', 0.8);
       },
       /** Seis momentos en una sola imagen. Solo cuadros con cuerpo detectado: sin él no se puede tapar la cara. */
-      async hoja(importantes) {
-        const conCuerpo = cuadros.filter((c) => c.puntos);
+      async hoja(importantes, [desde, hasta] = [0, Infinity]) {
+        const conCuerpo = cuadros.filter((c) => c.puntos && c.t >= desde && c.t <= hasta);
         const elegidos = new Set(conCuerpo.filter((c) => importantes.some((t) => Math.abs(t - c.t) < 1e-6)).slice(0, 2));
         for (let i = 0; i < 6 && elegidos.size < 6; i++) elegidos.add(conCuerpo[Math.round(((i + 0.5) / 6) * (conCuerpo.length - 1))]);
         const orden = [...elegidos].sort((a, b) => a.t - b.t);

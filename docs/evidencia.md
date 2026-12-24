@@ -18,6 +18,6 @@
 
 ## Decisiones nuestras, sin validar
 
-Los umbrales (`UMBRALES` en `hallazgos.js`), el punto de media bajada, exigir que algo salga en 6 de cada 10 pasos, las dosis, la regla de 3 de 10 de dolor, el corte de IMC 30, el de 65 años y el plazo de 6 semanas. Son puntos de partida prudentes que un profesional debe revisar.
+Los umbrales (`UMBRALES` en `hallazgos.js`), el punto de media bajada, exigir que algo salga en 6 de cada 10 pasos, las dosis, la regla de 3 de 10 de dolor, el corte de IMC 30, el de 65 años y el plazo de 6 semanas. En el progreso, los 2 puntos de dolor y los márgenes de cada medida (`METAS` en `progreso.js`). En un solo video, las reglas para distinguir caminar, sentadilla y escalera (`partes.js`). Son puntos de partida prudentes que un profesional debe revisar.
 
 Las fuentes se consultaron por resúmenes y buscadores, no leyendo cada artículo completo. Quien colabore debería comprobarlas.

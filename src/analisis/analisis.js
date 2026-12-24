@@ -9,7 +9,7 @@ const LADOS = ['izq', 'der'];
 const VISIBLE = 0.5;
 const PIERNA = (l) => [P.cadera[l], P.rodilla[l], P.tobillo[l]];
 
-function preparar(cuadros, aspecto) {
+export function preparar(cuadros, aspecto) {
   const base = cuadros.map((c) => ({
     t: c.t,
     puntos: c.puntos?.map((p) => ({ x: p.x * aspecto, y: p.y, v: p.visibility ?? 1 })) ?? null,
