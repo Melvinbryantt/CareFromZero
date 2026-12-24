@@ -1,0 +1,101 @@
+// Lee el video cuadro por cuadro DENTRO del navegador. El video no se envía a ningún sitio.
+import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+
+const MODELO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const CUADROS_POR_SEGUNDO = 15;
+const MAX_SEGUNDOS = 30;
+const HUESOS = [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+
+const esperar = (el, evento) => new Promise((ok, mal) => {
+  const limpiar = () => { el.removeEventListener(evento, bien); el.removeEventListener('error', error); };
+  const bien = () => { limpiar(); ok(); };
+  const error = () => { limpiar(); mal(new Error('No pude abrir este video. Prueba con otro formato, como MP4.')); };
+  el.addEventListener(evento, bien);
+  el.addEventListener('error', error);
+});
+
+async function irA(video, t) {
+  if (Math.abs(video.currentTime - t) < 1e-4 && video.readyState >= 2) return;
+  const listo = esperar(video, 'seeked');
+  video.currentTime = t;
+  await listo;
+}
+
+async function abrir(archivo) {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  const listo = esperar(video, 'loadeddata');
+  video.src = URL.createObjectURL(archivo);
+  await listo;
+  if (!Number.isFinite(video.duration)) { // algunas grabaciones no guardan su duración
+    const d = esperar(video, 'seeked');
+    video.currentTime = 1e6;
+    await d;
+  }
+  return video;
+}
+
+function dibujar(lienzo, video, puntos) {
+  const escala = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+  lienzo.width = video.videoWidth * escala;
+  lienzo.height = video.videoHeight * escala;
+  const c = lienzo.getContext('2d');
+  c.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+  if (!puntos) return;
+  const xy = (i) => [puntos[i].x * lienzo.width, puntos[i].y * lienzo.height];
+  // Tapa la cara: la persona puede enseñar el resultado sin ser reconocida.
+  const [nx, ny] = xy(0);
+  const radio = Math.max(Math.hypot(xy(11)[0] - xy(12)[0], xy(11)[1] - xy(12)[1]) * 0.45, Math.abs((xy(11)[1] + xy(12)[1]) / 2 - ny) * 0.75,
+    Math.hypot(xy(11)[0] - xy(23)[0], xy(11)[1] - xy(23)[1]) * 0.32); // de lado los hombros se ven juntos
+  c.fillStyle = '#1d3b36';
+  c.beginPath(); c.arc(nx, ny, radio, 0, 7); c.fill();
+  c.lineWidth = Math.max(3, lienzo.height / 160);
+  c.strokeStyle = '#ffd23f';
+  for (const [a, b] of HUESOS) { c.beginPath(); c.moveTo(...xy(a)); c.lineTo(...xy(b)); c.stroke(); }
+  c.fillStyle = '#fff';
+  for (const i of [23, 24, 25, 26, 27, 28]) { c.beginPath(); c.arc(...xy(i), c.lineWidth * 1.4, 0, 7); c.fill(); }
+}
+
+export async function leerVideo(archivo, lienzo, avance) {
+  const video = await abrir(archivo);
+  let detector;
+  try {
+    const motor = await FilesetResolver.forVisionTasks(new URL('wasm', document.baseURI).href);
+    const crear = (delegate) => PoseLandmarker.createFromOptions(motor, {
+      baseOptions: { modelAssetPath: MODELO, delegate }, runningMode: 'VIDEO', numPoses: 1,
+    });
+    detector = await crear('GPU').catch(() => crear('CPU'));
+    const fin = Math.min(video.duration, MAX_SEGUNDOS);
+    const total = Math.floor(fin * CUADROS_POR_SEGUNDO);
+    const cuadros = [];
+    for (let i = 0; i < total; i++) {
+      const t = i / CUADROS_POR_SEGUNDO;
+      await irA(video, t);
+      const r = detector.detectForVideo(video, Math.round(t * 1000) + 1);
+      const puntos = r.landmarks[0]?.map(({ x, y, visibility }) => ({ x, y, visibility })) ?? null;
+      cuadros.push({ t, puntos });
+      dibujar(lienzo, video, puntos);
+      avance((i + 1) / total);
+      if (i % 3 === 0) await new Promise((ok) => setTimeout(ok)); // deja respirar a la pantalla
+    }
+    return {
+      cuadros,
+      aspecto: video.videoWidth / video.videoHeight,
+      recortado: video.duration > MAX_SEGUNDOS,
+      async foto(t) {
+        await irA(video, t);
+        const lienzoFoto = document.createElement('canvas');
+        dibujar(lienzoFoto, video, cuadros.find((c) => Math.abs(c.t - t) < 1e-6)?.puntos);
+        return lienzoFoto.toDataURL('image/jpeg', 0.8);
+      },
+      cerrar() { URL.revokeObjectURL(video.src); video.removeAttribute('src'); },
+    };
+  } catch (e) {
+    URL.revokeObjectURL(video.src);
+    throw e;
+  } finally {
+    detector?.close();
+  }
+}

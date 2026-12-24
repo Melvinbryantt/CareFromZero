@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Privacidad: el navegador bloquea cualquier envío, salvo descargar el modelo que detecta el cuerpo. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src blob:; connect-src 'self' https://storage.googleapis.com/mediapipe-models/; form-action 'none'; base-uri 'none'">
+  <title>Desde cero</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/estilos.css">
+</head>
+<body>
+  <header><strong>Desde cero</strong><span>Observa cómo te mueves</span></header>
+  <main id="app" tabindex="-1"></main>
+  <footer>No es un diagnóstico y no reemplaza a un médico ni a un fisioterapeuta.</footer>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

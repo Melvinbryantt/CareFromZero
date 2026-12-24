@@ -1,0 +1,26 @@
+// tipos: movimientos que un médico puede haber prohibido (ver EVITAR en diagnosticos.js).
+// nivel: 1 suave, 2 intermedio, 3 exigente. zonas: para qué se elige.
+export const EJERCICIOS = [
+  { id: 'apretar_muslo', nombre: 'Apretar el muslo', nivel: 1, zonas: ['muslo'], dosis: '2 series de 10, aguantando 5 segundos',
+    como: 'Siéntate con la pierna estirada y una toalla enrollada bajo la rodilla. Aprieta el muslo como si aplastaras la toalla.' },
+  { id: 'pierna_recta', nombre: 'Levantar la pierna recta', nivel: 1, zonas: ['muslo'], dosis: '2 series de 10 por pierna',
+    como: 'Boca arriba, con la otra rodilla doblada. Aprieta el muslo y sube la pierna recta hasta la altura de la otra rodilla. Baja despacio.' },
+  { id: 'almeja', nombre: 'La almeja', nivel: 1, zonas: ['cadera'], dosis: '2 series de 12 por lado',
+    como: 'Acuéstate de lado con las rodillas dobladas y los pies juntos. Abre la rodilla de arriba sin girar la cadera hacia atrás.' },
+  { id: 'puente', nombre: 'Puente', nivel: 1, zonas: ['cadera'], dosis: '2 series de 10',
+    como: 'Boca arriba, con los pies apoyados. Aprieta los glúteos y sube la cadera. Aguanta 3 segundos y baja despacio.' },
+  { id: 'abduccion', nombre: 'Levantar la pierna de lado', nivel: 2, zonas: ['cadera'], dosis: '3 series de 10 por lado',
+    como: 'Acuéstate de lado con la pierna de abajo doblada. Sube la de arriba, recta y un poco hacia atrás, con la punta del pie al frente.' },
+  { id: 'silla', nombre: 'Sentarse y levantarse', nivel: 2, zonas: ['muslo', 'control'], tipos: ['sentadilla'], dosis: '3 series de 8',
+    como: 'Usa una silla alta o con un cojín. Lleva la cadera atrás, siéntate despacio y levántate con las rodillas apuntando a los dedos de los pies. Hazlo delante de un espejo si puedes.' },
+  { id: 'bisagra', nombre: 'Llevar la cadera atrás', nivel: 2, zonas: ['tronco'], tipos: ['pie'], dosis: '2 series de 10',
+    como: 'De pie, a un palmo de una pared y de espaldas a ella. Toca la pared con los glúteos inclinando el tronco, con la espalda recta y las rodillas apenas dobladas.' },
+  { id: 'pasos_banda', nombre: 'Pasos de lado', nivel: 2, zonas: ['cadera', 'control'], tipos: ['sentadilla'], dosis: '2 series de 10 pasos por lado',
+    como: 'Con las rodillas un poco dobladas, da pasos cortos de lado sin que las rodillas se junten. Con una banda elástica sobre las rodillas es más difícil.' },
+  { id: 'talones', nombre: 'Subir los talones', nivel: 2, zonas: ['tobillo'], tipos: ['pie'], dosis: '3 series de 12',
+    como: 'De pie, con las manos en la pared. Sube los talones y baja en 3 segundos.' },
+  { id: 'escalon', nombre: 'Subir un escalón bajo', nivel: 3, zonas: ['muslo', 'control'], tipos: ['escalon', 'sentadilla'], dosis: '3 series de 8 por pierna',
+    como: 'Escalón de unos 10 cm, con apoyo para la mano. Sube con una pierna y baja despacio. La rodilla apunta al segundo dedo del pie.' },
+  { id: 'puente_una', nombre: 'Puente con una pierna', nivel: 3, zonas: ['cadera'], dosis: '3 series de 8 por lado',
+    como: 'Como el puente, pero con un solo pie apoyado. Mantén la cadera nivelada.' },
+];

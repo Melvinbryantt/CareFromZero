@@ -1,0 +1,22 @@
+{
+  "name": "desde-cero",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Observa cómo te mueves en un video y sugiere ejercicios de rodilla y cadera. No reemplaza a un profesional de la salud.",
+  "scripts": {
+    "predev": "node scripts/copiar-wasm.mjs",
+    "prebuild": "node scripts/copiar-wasm.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test pruebas/*.test.js"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,34 @@
+import { EJERCICIOS } from '../datos/ejercicios.js';
+import { DIAGNOSTICOS } from '../datos/diagnosticos.js';
+
+/** datos: { edad, peso, estatura, dolor (0-10), alertas: [], diagnosticos: [], evitar: [] } */
+export function crearPlan(datos, hallazgos) {
+  if (datos.alertas?.length) return { bloqueado: true, ejercicios: [], avisos: [] };
+  const avisos = [];
+  const imc = datos.peso && datos.estatura ? datos.peso / (datos.estatura / 100) ** 2 : null;
+  let nivel = datos.dolor >= 5 ? 1 : 2;
+  // Con más peso corporal cada repetición de pie carga más la rodilla: se empieza sin peso encima.
+  if (imc >= 30 && datos.dolor >= 3) nivel = 1;
+  if (datos.edad >= 65) { nivel = 1; avisos.push('Haz los ejercicios de pie junto a algo firme donde sujetarte, y empieza con alguien cerca.'); }
+  if (datos.edad < 18) avisos.push('Haz este plan con una persona adulta y coméntalo antes con un profesional.');
+  if (datos.dolor >= 7) avisos.push('Tu dolor es alto. Intenta que te vea un profesional antes de empezar.');
+
+  for (const d of DIAGNOSTICOS.filter((x) => datos.diagnosticos?.includes(x.id))) {
+    if (d.suave) nivel = 1;
+    avisos.push(d.aviso);
+  }
+
+  // Lo que prohibió el médico manda sobre todo lo demás.
+  const permitidos = EJERCICIOS.filter((e) => !e.tipos?.some((t) => datos.evitar?.includes(t)));
+  // La base siempre combina muslo y cadera; lo visto en el video decide qué va primero.
+  const zonas = [...new Set([...hallazgos.flatMap((h) => h.zonas), 'muslo', 'cadera'])];
+  const puntaje = (e) => e.zonas.reduce((s, z) => s + (zonas.includes(z) ? zonas.length - zonas.indexOf(z) : 0), 0);
+  const elegir = (n) => permitidos.filter((e) => e.nivel === n).sort((a, b) => puntaje(b) - puntaje(a));
+
+  const ahora = elegir(nivel).slice(0, 4);
+  for (const z of ['muslo', 'cadera']) {
+    const falta = !ahora.some((e) => e.zonas.includes(z)) && elegir(nivel).find((e) => e.zonas.includes(z));
+    if (falta) ahora[ahora.length - 1] = falta;
+  }
+  return { bloqueado: false, nivel, ejercicios: ahora, despues: elegir(nivel + 1).slice(0, 3), avisos };
+}

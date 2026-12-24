@@ -1,0 +1,15 @@
+node_modules/
+dist/
+public/wasm/
+
+# Privacidad: nunca subir videos, fotos ni datos personales
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv
+*.3gp
+*.heic
+*.jpg
+*.jpeg
+mis-datos/
