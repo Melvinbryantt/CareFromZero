@@ -44,10 +44,11 @@ test('la conexión MCP entrega el caso, las fotos y nada de otros archivos', asy
     assert.match((await usar('ver_mi_caso')).content[0].text, /No encontré/);
     await writeFile(join(carpeta, 'otro.json'), '{"texto":"secreto"}');
     await writeFile(join(carpeta, 'carefromzero-roto.json'), '{');
-    await writeFile(join(carpeta, 'carefromzero-a.json'), archivoDelCaso(textoDelCaso(caso, { salud: false }), { sentadilla_lado: 'data:image/jpeg;base64,AAAA' }));
+    await writeFile(join(carpeta, 'carefromzero-a.json'), archivoDelCaso(textoDelCaso(caso, { salud: false }), { sentadilla_lado: 'data:image/jpeg;base64,AAAA', informe_1: 'data:image/jpeg;base64,BBBB' }));
     const t = (await usar('ver_mi_caso')).content[0].text;
     assert.ok(t.includes('88°') && t.includes('sentadilla_lado') && !t.includes('secreto'));
     assert.deepEqual((await usar('ver_fotos', { actividad: 'sentadilla_lado' })).content[0], { type: 'image', mimeType: 'image/jpeg', data: 'AAAA' });
+    assert.equal((await usar('ver_fotos', { actividad: 'informe_1' })).content[0].data, 'BBBB');
     assert.match((await usar('ver_fotos', { actividad: 'subir' })).content[0].text, /no compartió/);
     assert.match((await usar('ver_ejercicios')).content[0].text, /Puente/);
   } finally {

@@ -27,6 +27,7 @@ npm test
 | `src/analisis/analisis.js` | Detecta pasos y sentadillas, y los mide |
 | `src/analisis/hallazgos.js` | Umbrales y explicaciones |
 | `src/analisis/plan.js` | Elige los ejercicios |
+| `src/informe/` | Abre el informe en PDF y las imágenes, y busca frases útiles |
 | `src/ia/caso.js` | Lo que se puede compartir con una IA, y las reglas que recibe |
 | `mcp/servidor.mjs` | Conexión MCP, solo lectura |
 | `src/idiomas/` | Traducciones |

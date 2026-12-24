@@ -9,11 +9,12 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { ACTIVIDADES } from '../src/datos/actividades.js';
 import { EJERCICIOS } from '../src/datos/ejercicios.js';
-import { FORMATO, REGLAS_IA } from '../src/ia/caso.js';
+import { FORMATO, MAX_IMAGENES, REGLAS_IA } from '../src/ia/caso.js';
 
 const CARPETA = process.env.CAREFROMZERO_CARPETA || join(homedir(), 'Downloads');
 const MAXIMO = 20e6;
-const AYUDA = `No encontré ningún caso en ${CARPETA}. En CareFromZero, abre tu resultado, entra en "Pedir ayuda a mi IA" y pulsa "Descargar para MCP".`;
+const FOTOS = [...ACTIVIDADES.map((a) => a.id), ...Array.from({ length: MAX_IMAGENES }, (_, i) => `informe_${i + 1}`)];
+const AYUDA = `No encontré ningún caso en ${CARPETA}. En CareFromZero, abre tu resultado, entra en "Preguntarle a mi IA" y pulsa "Descargar para MCP".`;
 
 async function ultimoCaso() {
   const nombres = (await readdir(CARPETA).catch(() => [])).filter((n) => /^carefromzero-.*\.json$/i.test(n));
@@ -39,20 +40,20 @@ serveStdio(() => {
   }, async () => {
     const caso = await ultimoCaso();
     if (!caso) return texto(AYUDA);
-    const fotos = ACTIVIDADES.filter((a) => caso.fotos?.[a.id]).map((a) => a.id);
+    const fotos = FOTOS.filter((id) => caso.fotos?.[id]);
     return texto(`${REGLAS_IA}\n\nCaso creado: ${caso.creado}\n\n${caso.texto}\n\nFotos disponibles (herramienta ver_fotos): ${fotos.join(', ') || 'la persona no las compartió'}.`);
   });
 
   servidor.registerTool('ver_fotos', {
-    title: 'Ver fotos de un video',
-    description: 'Muestra seis momentos de un video, en orden, con la cara tapada y las líneas del cuerpo dibujadas.',
-    inputSchema: z.object({ actividad: z.enum(ACTIVIDADES.map((a) => a.id)) }),
+    title: 'Ver fotos',
+    description: 'Con el nombre de un video, muestra seis momentos en orden, con la cara tapada y las líneas del cuerpo. Con informe_1, informe_2..., una imagen que la persona subió de su resonancia o informe: no la uses para diagnosticar.',
+    inputSchema: z.object({ actividad: z.enum(FOTOS) }),
     annotations: soloLectura,
   }, async ({ actividad }) => {
     const caso = await ultimoCaso();
     if (!caso) return texto(AYUDA);
     const foto = /^data:(image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(caso.fotos?.[actividad] ?? '');
-    return foto ? { content: [{ type: 'image', mimeType: foto[1], data: foto[2] }] } : texto('La persona no compartió fotos de ese video.');
+    return foto ? { content: [{ type: 'image', mimeType: foto[1], data: foto[2] }] } : texto('La persona no compartió esa foto.');
   });
 
   servidor.registerTool('ver_ejercicios', {

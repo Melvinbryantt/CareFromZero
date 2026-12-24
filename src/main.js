@@ -6,15 +6,17 @@ import { ALERTAS } from './datos/seguridad.js';
 import { DIAGNOSTICOS, EVITAR } from './datos/diagnosticos.js';
 import { verMedida, enPalabras } from './datos/medidas.js';
 import { numero, aKilos, deKilos, metrosACm, piesACm, cmAPies, verPeso, verAltura } from './datos/unidades.js';
-import { textoDelCaso, mensajeParaIA, archivoDelCaso } from './ia/caso.js';
+import { textoDelCaso, mensajeParaIA, archivoDelCaso, MAX_IMAGENES } from './ia/caso.js';
 import { dibujoEjercicio, dibujoGrabacion, dibujoAngulos, dibujoEjemplo, piernaEjemplo, RODILLA, portada } from './dibujos.js';
+import { leerArchivos } from './informe/archivos.js';
+import { resumirInforme, pistasDelInforme } from './informe/texto.js';
 import { leerVideo } from './pose.js';
 import { analizar } from './analisis/analisis.js';
 import { buscarHallazgos } from './analisis/hallazgos.js';
 import { crearPlan } from './analisis/plan.js';
 
 // Todo vive en la memoria de esta pestaña. Al cerrarla, se borra.
-const estado = { datos: { alertas: [], diagnosticos: [], evitar: [], dolor: 3 }, resultados: {}, videos: {} };
+const estado = { datos: { alertas: [], diagnosticos: [], evitar: [], dolor: 3, imagenes: [], pistas: {} }, resultados: {}, videos: {} };
 const app = document.querySelector('#app');
 const $ = (s) => app.querySelector(s);
 const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -51,8 +53,9 @@ function marco() {
   enlace.onclick = () => { guardarPantalla?.(); tecnico(pantallaActual); };
 }
 
-const casillas = (nombre, lista, marcadas) => `<div class="opciones">${lista.map((o) =>
-  `<label class="opcion"><input type="checkbox" name="${nombre}" value="${o.id}" ${marcadas.includes(o.id) ? 'checked' : ''}><span>${t(o.texto)}</span></label>`).join('')}</div>`;
+/** citas: { id: frase del informe } que se enseña debajo de la opción */
+const casillas = (nombre, lista, marcadas, citas = {}) => `<div class="opciones">${lista.map((o) =>
+  `<label class="opcion"><input type="checkbox" name="${nombre}" value="${o.id}" ${marcadas.includes(o.id) ? 'checked' : ''}><span>${t(o.texto)}${citas[o.id] ? `<small>${t('Tu informe dice:')} «${escapar(citas[o.id])}»</small>` : ''}</span></label>`).join('')}</div>`;
 const marcadas = (nombre) => [...app.querySelectorAll(`[name=${nombre}]:checked`)].map((i) => i.value);
 /** Botones de elegir uno: lista = [[valor, texto]] */
 const elegir = (nombre, lista, valor) => `<div class="elegir">${lista.map(([v, texto]) =>
@@ -200,7 +203,7 @@ function cuerpo() {
   };
 }
 
-function diagnostico() {
+function diagnostico(aviso = '') {
   const d = estado.datos;
   const guardar = () => {
     d.tieneDiagnostico = elegido('tiene');
@@ -210,25 +213,88 @@ function diagnostico() {
   pantalla(`
     <h1>${t('¿Un médico te ha dicho qué tienes en la rodilla?')}</h1>
     ${elegir('tiene', [['si', t('Sí')], ['no', t('No')]], d.tieneDiagnostico)}
+    <h2>${t('¿Tienes el informe o las imágenes?')} <small>${t('(opcional)')}</small></h2>
+    <p>${t('Sube tu informe en PDF, o fotos de tu resonancia o radiografía. Se quedan en tu equipo: no se envían a nadie.')}</p>
+    <label class="boton segundo">${t('Subir informe o imágenes')}<input class="archivo" id="informe" type="file" multiple accept="application/pdf,image/*"></label>
+    <p role="status" id="leido">${escapar(aviso)}</p>
+    ${d.imagenes.length ? `<ul class="imagenes">${d.imagenes.map((u, i) => `<li><img src="${u}" alt="${t('Imagen {n}', { n: i + 1 })}"><button class="enlace" data-ir="tapar" data-i="${i}">${t('Tapar mi nombre')}</button><button class="enlace" data-ir="quitar" data-i="${i}">${t('Quitar')}</button></li>`).join('')}</ul>
+    <p class="nota">${t('La página no interpreta estas imágenes. Las guarda para tu médico y, si tú quieres, para tu IA.')}</p>` : ''}
     <div id="detalle" ${d.tieneDiagnostico === 'si' ? '' : 'hidden'}>
       <h2>${t('¿Qué te dijo?')}</h2><p>${t('Marca lo que te dijo, o lo que pone en tu informe o resonancia.')}</p>
-      ${casillas('diag', DIAGNOSTICOS, d.diagnosticos)}
+      ${casillas('diag', DIAGNOSTICOS, d.diagnosticos, d.pistas)}
       <label class="campo" for="notas">${t('Si es otra cosa, escríbela aquí con tus palabras')}<textarea id="notas" rows="4" maxlength="1500">${escapar(d.notas ?? '')}</textarea></label>
-      <p class="nota">${t('La página no puede leer las fotos de la resonancia. Lo que escribas aquí no cambia los ejercicios, pero sale en tu resumen para enseñárselo a un profesional.')}</p>
+      <p class="nota">${t('Lo que escribas aquí no cambia los ejercicios, pero sale en tu resumen para enseñárselo a un profesional. Si sale tu nombre, bórralo.')}</p>
       <h2>${t('¿Te prohibió algo de esto?')}</h2><p>${t('Lo que marques no saldrá en tus ejercicios.')}</p>
       ${casillas('evitar', EVITAR, d.evitar)}
     </div>
     <p role="alert" id="error"></p>
-    ${botones(t('Seguir'))}`, { paso: 3, volver: diagnostico, guardar, acciones: {
+    ${botones(t('Seguir'))}`, { paso: 3, volver: () => diagnostico(), guardar, acciones: {
     atras() { guardar(); cuerpo(); },
     seguir() {
       guardar();
       if (!d.tieneDiagnostico) return error(t('Elige sí o no.'), '[name=tiene]');
-      if (d.tieneDiagnostico === 'si' && !d.diagnosticos.length && !d.notas) return error(t('Marca lo que te dijo el médico, o escríbelo. Si no te acuerdas, elige "No".'), '[name=diag]');
+      if (d.tieneDiagnostico === 'si' && !d.diagnosticos.length && !d.notas && !d.imagenes.length) return error(t('Marca lo que te dijo el médico, o escríbelo. Si no te acuerdas, elige "No".'), '[name=diag]');
       return videos();
     },
+    tapar(e) { guardar(); tapar(Number(e.target.dataset.i)); },
+    quitar(e) { guardar(); d.imagenes.splice(Number(e.target.dataset.i), 1); diagnostico(t('Imagen quitada.')); $('#informe').focus(); },
   } });
-  app.onchange = (e) => { if (e.target.name === 'tiene') $('#detalle').hidden = e.target.value !== 'si'; };
+  app.onchange = async (e) => {
+    if (e.target.name === 'tiene') $('#detalle').hidden = e.target.value !== 'si';
+    if (e.target.id !== 'informe' || !e.target.files.length) return;
+    guardar();
+    const archivos = [...e.target.files];
+    e.target.disabled = true;
+    $('#leido').textContent = t('Abriendo tus archivos…');
+    const r = await leerArchivos(archivos);
+    if (!$('#informe')) return; // se cambió de pantalla mientras tanto
+    guardar();
+    const avisos = [];
+    const caben = r.imagenes.slice(0, MAX_IMAGENES - d.imagenes.length);
+    d.imagenes.push(...caben);
+    if (caben.length) avisos.push(t('Imágenes añadidas: {n}. Si sale tu nombre, tápalo.', { n: caben.length }));
+    if (caben.length < r.imagenes.length) avisos.push(t('Solo caben {n} imágenes.', { n: MAX_IMAGENES }));
+    if (r.texto) {
+      d.tieneDiagnostico = 'si';
+      d.pistas = { ...d.pistas, ...pistasDelInforme(r.texto) };
+      const resumen = resumirInforme(r.texto);
+      if (resumen && !d.notas?.includes(resumen)) d.notas = [d.notas, resumen].filter(Boolean).join('\n').slice(0, 1500);
+      avisos.push(resumen ? t('Leí tu informe. Revisa abajo lo que encontré y marca solo lo que sea correcto.') : t('Leí tu informe, pero no encontré la conclusión. Escríbela abajo.'));
+    }
+    if (r.fallidos.length) avisos.push(t('No pude abrir: {nombres}. Prueba con PDF, JPG o PNG.', { nombres: r.fallidos.join(', ') }));
+    const y = window.scrollY;
+    diagnostico(avisos.join(' '));
+    window.scrollTo(0, y);
+  };
+}
+
+/** Pinta rectángulos negros sobre una imagen para tapar el nombre. Lo tapado se borra de verdad. */
+async function tapar(i) {
+  const d = estado.datos;
+  pantalla(`<h1>${t('Tapar mi nombre')}</h1><p>${t('Pasa el dedo o el ratón por encima de tu nombre y de otros datos tuyos.')}</p>
+    <canvas class="tapar"></canvas>
+    <div class="fila"><button data-ir="listo">${t('Listo')}</button><button class="segundo" data-ir="otra">${t('Empezar de nuevo')}</button><button class="segundo" data-ir="atras">${t('Cancelar')}</button></div>`, { paso: 3, volver: () => tapar(i), acciones: {
+    listo() { d.imagenes[i] = lienzo.toDataURL('image/jpeg', 0.9); diagnostico(t('Imagen guardada.')); },
+    otra: () => pintar(),
+    atras: () => diagnostico(),
+  } });
+  const lienzo = $('.tapar'); const g = lienzo.getContext('2d');
+  const foto = new Image(); foto.src = d.imagenes[i];
+  await foto.decode();
+  lienzo.width = foto.naturalWidth; lienzo.height = foto.naturalHeight;
+  const pintar = () => g.drawImage(foto, 0, 0);
+  pintar();
+  const punto = (e) => { const c = lienzo.getBoundingClientRect(); return [(e.clientX - c.left) * lienzo.width / c.width, (e.clientY - c.top) * lienzo.height / c.height]; };
+  let previo;
+  lienzo.onpointerdown = (e) => { lienzo.setPointerCapture(e.pointerId); previo = punto(e); lienzo.onpointermove(e); };
+  lienzo.onpointermove = (e) => {
+    if (!previo) return;
+    const ahora = punto(e);
+    Object.assign(g, { strokeStyle: '#000', lineCap: 'square', lineWidth: Math.max(lienzo.width, lienzo.height) / 28 });
+    g.beginPath(); g.moveTo(...previo); g.lineTo(ahora[0] + 0.1, ahora[1]); g.stroke();
+    previo = ahora;
+  };
+  lienzo.onpointerup = lienzo.onpointercancel = () => { previo = null; };
 }
 
 function videos() {
@@ -254,7 +320,7 @@ function videos() {
         </div></div></section>`;
     }).join('')}
     <div class="fila final"><button data-ir="ver" ${listos ? '' : 'disabled'}>${t('Ver mi resultado')}</button><button class="segundo" data-ir="atras">${t('Atrás')}</button></div>
-    ${listos ? '' : `<p class="nota">${t('El botón se activa cuando tengas un video listo.')}</p>`}`, { paso: 4, volver: videos, acciones: { ver: resultado, atras: diagnostico } });
+    ${listos ? '' : `<p class="nota">${t('El botón se activa cuando tengas un video listo.')}</p>`}`, { paso: 4, volver: videos, acciones: { ver: resultado, atras: () => diagnostico() } });
   app.querySelectorAll('.archivo').forEach((i) => { i.onchange = () => i.files[0] && procesar(ACTIVIDADES.find((a) => a.id === i.dataset.act), i.files[0]); });
 }
 
@@ -309,6 +375,7 @@ async function resultado() {
       ${d.diagnosticos.length ? `<p>${t('Diagnóstico médico')}: ${nombres(DIAGNOSTICOS, d.diagnosticos)}.</p>` : ''}
       ${d.evitar.length ? `<p>${t('Prohibido por su médico')}: ${nombres(EVITAR, d.evitar)}.</p>` : ''}
       ${d.notas ? `<p>${t('Lo que escribió la persona')}: ${escapar(d.notas)}</p>` : ''}
+      ${d.imagenes.length ? `<h3>${t('Imágenes de la resonancia o el informe')}</h3>${d.imagenes.map((u, i) => `<img class="foto" src="${u}" alt="${t('Imagen {n}', { n: i + 1 })}">`).join('')}` : ''}
       ${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul>${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${verMedida(k, m)}</li>`).join('')}</ul>`).join('')}
       <p class="nota">${t('Medidas en 2D con una sola cámara (MediaPipe Pose). Desvío de rodilla: ángulo de proyección frontal; positivo es hacia adentro. Puede fallar varios grados. Los límites y ejercicios aún no los ha revisado un profesional.')}</p></details>`, {
     paso: 5, volver: resultado, acciones: {
@@ -318,7 +385,7 @@ async function resultado() {
       atras: videos,
     } });
 
-  for (const img of app.querySelectorAll('.foto')) {
+  for (const img of app.querySelectorAll('.foto[data-h]')) {
     const x = hallazgos[img.dataset.h].detalles[0];
     try { img.src = await estado.videos[x.actividad].foto(x.t); img.hidden = false; } catch (e) { console.warn('Sin foto', e); }
   }
@@ -354,6 +421,9 @@ function descargar(url, nombre) {
 
 function pedirIA(caso) {
   let fotos = null; // se crean una sola vez, y solo si la persona las pide
+  const informe = Object.fromEntries(caso.datos.imagenes.map((u, i) => [`informe_${i + 1}`, u]));
+  const hayInforme = caso.datos.imagenes.length > 0;
+  const compartidas = () => ({ ...($('#fotos').checked ? fotos : {}), ...($('#imagenes')?.checked ? informe : {}) });
   pantalla(`
     <h1>${t('Preguntarle a mi IA')}</h1>
     <p>${t('Si usas ChatGPT, Claude, Gemini u otra, puede mirar tu resultado y ayudarte más. Es opcional.')}</p>
@@ -362,6 +432,7 @@ function pedirIA(caso) {
     <div class="opciones">
       <label class="opcion"><input type="checkbox" id="salud" checked><span>${t('Incluir mi edad, peso, dolor y lo que me dijo el médico')}</span></label>
       <label class="opcion"><input type="checkbox" id="fotos"><span>${t('Incluir fotos de mis videos. Mi cara va tapada, pero se ven mi cuerpo, el lugar y otras personas que salgan.')}</span></label>
+      ${hayInforme ? `<label class="opcion"><input type="checkbox" id="imagenes"><span>${t('Incluir las imágenes de mi resonancia o informe. Comprueba antes que no sale tu nombre.')}</span></label>` : ''}
     </div>
     <div id="vista"></div>
     <label class="campo" for="texto">${t('Esto es lo que se comparte')}<textarea id="texto" rows="9" readonly></textarea></label>
@@ -375,9 +446,9 @@ function pedirIA(caso) {
         $('#texto').select(); $('#aviso').textContent = t('No pude copiarlo solo. El texto está seleccionado: cópialo tú.');
       }
     },
-    bajar: () => Object.entries(fotos).forEach(([id, url]) => descargar(url, `carefromzero-${id}.jpg`)),
+    bajar: () => Object.entries(compartidas()).forEach(([id, url]) => descargar(url, `carefromzero-${id}.jpg`)),
     mcp() {
-      const url = URL.createObjectURL(new Blob([archivoDelCaso(textoDelCaso(caso, { salud: $('#salud').checked }), $('#fotos').checked ? fotos : {})], { type: 'application/json' }));
+      const url = URL.createObjectURL(new Blob([archivoDelCaso(textoDelCaso(caso, { salud: $('#salud').checked }), compartidas())], { type: 'application/json' }));
       descargar(url, `carefromzero-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`);
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       $('#aviso').textContent = t('Descargado. Déjalo en tu carpeta de Descargas.');
@@ -400,13 +471,14 @@ function pedirIA(caso) {
       ocupar(false);
     }
     if (!$('#fotos')) return; // se cambió de pantalla mientras tanto
-    const listas = $('#fotos').checked;
-    $('#bajar').hidden = !listas;
-    $('#vista').innerHTML = listas ? Object.entries(fotos).map(([id, url]) => `<img class="foto" src="${url}" alt="${t(ACTIVIDADES.find((a) => a.id === id).nombre)}">`).join('') : '';
-    $('#texto').value = mensajeParaIA(textoDelCaso(caso, { salud: $('#salud').checked }), listas);
+    const lista = Object.entries(compartidas());
+    $('#bajar').hidden = !lista.length;
+    $('#vista').innerHTML = lista.map(([id, url]) => `<img class="foto" src="${url}" alt="${id in informe ? t('Imágenes de la resonancia o el informe') : t(ACTIVIDADES.find((a) => a.id === id).nombre)}">`).join('');
+    $('#texto').value = mensajeParaIA(textoDelCaso(caso, { salud: $('#salud').checked }), $('#fotos').checked, Boolean($('#imagenes')?.checked));
   };
   $('#salud').onchange = actualizar;
   $('#fotos').onchange = actualizar;
+  if (hayInforme) $('#imagenes').onchange = actualizar;
   actualizar();
 }
 

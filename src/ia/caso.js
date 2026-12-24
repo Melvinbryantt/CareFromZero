@@ -7,6 +7,7 @@ import { verPeso, verAltura } from '../datos/unidades.js';
 import { verMedida, enPalabras } from '../datos/medidas.js';
 
 export const FORMATO = 'carefromzero-1';
+export const MAX_IMAGENES = 12;
 
 export const REGLAS_IA = `Eres un apoyo para una persona que hoy no puede pagar un fisioterapeuta. Reglas:
 - No diagnostiques ni digas que algo es la causa segura. Habla de posibilidades y de qué falta por saber.
@@ -41,12 +42,12 @@ export function textoDelCaso({ datos, resultados, hallazgos, plan }, { salud }) 
   return p.join('\n');
 }
 
-export const mensajeParaIA = (texto, conFotos) => `${t(REGLAS_IA)}
+export const mensajeParaIA = (texto, conFotos, conInforme = false) => `${t(REGLAS_IA)}
 
 ${texto}
 
 ## ${t('Qué te pido')}
-${conFotos ? `${t('Te adjunto fotos en orden, con la cara tapada y las líneas del cuerpo dibujadas. Míralas junto con las medidas.')} ` : ''}${t('Dime qué puede estar pasando, qué más debería grabar o preguntar, y si mejorarías algo del plan.')}`;
+${conFotos ? `${t('Te adjunto fotos en orden, con la cara tapada y las líneas del cuerpo dibujadas. Míralas junto con las medidas.')} ` : ''}${conInforme ? `${t('Te adjunto también imágenes de mi resonancia o informe. Ayúdame a entenderlas, pero no saques un diagnóstico de ellas: guíate por lo que escribió mi médico.')} ` : ''}${t('Dime qué puede estar pasando, qué más debería grabar o preguntar, y si mejorarías algo del plan.')}`;
 
-/** Archivo que lee la conexión MCP (mcp/servidor.mjs). fotos: { idActividad: 'data:image/jpeg;base64,...' } */
+/** Archivo que lee la conexión MCP (mcp/servidor.mjs). fotos: { idActividad o informe_N: 'data:image/jpeg;base64,...' } */
 export const archivoDelCaso = (texto, fotos) => JSON.stringify({ formato: FORMATO, creado: new Date().toISOString(), texto, fotos });

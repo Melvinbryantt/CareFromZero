@@ -1,5 +1,5 @@
 // Lo que ya dijo un médico o un informe (resonancia, radiografía...).
-// El programa NO lee imágenes médicas: la persona marca lo que dice su informe.
+// El programa NO interpreta imágenes médicas: la persona marca lo que dice su informe.
 // suave: el plan empieza en el nivel más fácil.
 export const DIAGNOSTICOS = [
   { id: 'femoropatelar', texto: 'Condromalacia o dolor en la rótula (femoropatelar)',

@@ -6,7 +6,7 @@ body { margin: 0; background: #fff; color: var(--tinta); font: 18px/1.55 'Figtre
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px max(5vw, 16px); }
 footer { background: var(--tinta); color: #fff; padding: 24px max(5vw, 16px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 32px; font-size: 16px; }
 footer p { margin: 0; } footer a { color: var(--azul); }
-main { outline: none; flex: 1; width: 100%; }
+main { flex: 1; width: 100%; } main:focus, main:focus-visible { outline: none; }
 main.hoja { max-width: 720px; margin: 0 auto; padding: 16px 16px 72px; }
 h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
 h1 { font-size: clamp(32px, 5vw, 44px); font-weight: 800; letter-spacing: -.02em; margin: .5em 0 .4em; }
@@ -139,3 +139,9 @@ footer .enlace, footer .enlace:disabled { color: var(--azul); background: none; 
   .marca:hover, main .enlace:hover { color: var(--rosa); } .opcion:hover, .elegir label:hover span { border-color: var(--azulfuerte); }
 }
 @media (prefers-reduced-motion: reduce) { button, .boton { transition: none; } button:active:not(:disabled), .boton:active { transform: none; } }
+.opcion small { display: block; margin-top: 4px; font-size: 16px; color: var(--suave); }
+h2 small { font-weight: 400; font-size: 16px; color: var(--suave); }
+.imagenes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.imagenes img { display: block; width: 100%; height: 150px; object-fit: contain; background: var(--tinta); border-radius: 12px; }
+.imagenes .enlace { display: block; font-size: 16px; }
+.tapar { touch-action: none; cursor: crosshair; max-height: 70vh; }

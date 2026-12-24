@@ -12,7 +12,7 @@ Sirve con ChatGPT, Claude, Gemini u otra, con la cuenta que ya tengas.
 
 1. En tu resultado, pulsa **Preguntarle a mi IA**.
 2. Elige qué compartir y pulsa **Copiar el texto**.
-3. Si marcaste las fotos, pulsa **Descargar fotos**.
+3. Si marcaste las fotos o las imágenes de tu resonancia, comprueba que no sale tu nombre y pulsa **Descargar fotos**.
 4. Abre tu IA, pega el texto y adjunta las fotos.
 
 ## Forma avanzada: MCP
