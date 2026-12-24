@@ -1,7 +1,7 @@
 import { t } from '../idiomas/index.js';
 import { UMBRALES } from '../analisis/hallazgos.js';
 
-/** Nombre y unidad de cada medida que devuelve analizar(). */
+/** Nombre, unidad y decimales de cada medida que devuelve analizar(). */
 export const MEDIDAS = {
   frontal_izq: ['Rodilla izquierda, desvío', '°'], frontal_der: ['Rodilla derecha, desvío', '°'],
   balanceo: ['Inclinación hacia la pierna de apoyo', '°'], inclinacion_fija: ['Inclinación constante', '°'],
@@ -13,8 +13,10 @@ export const MEDIDAS = {
   dobla_izq: ['Rodilla izquierda, lo más doblada', '°'], dobla_der: ['Rodilla derecha, lo más doblada', '°'],
   recta_izq: ['Rodilla izquierda, de pie y estirada', '°'], recta_der: ['Rodilla derecha, de pie y estirada', '°'],
   sube_izq: ['Cadera izquierda, cuánto sube la rodilla', '°'], sube_der: ['Cadera derecha, cuánto sube la rodilla', '°'],
+  aguanta_izq: ['En la pierna izquierda sola', ' segundos'], aguanta_der: ['En la pierna derecha sola', ' segundos'],
+  velocidad: ['Velocidad al caminar', ' metros por segundo', 1],
 };
-export const verMedida = (id, m) => `${t(MEDIDAS[id][0])}: ${Math.round(m.valor)}${t(MEDIDAS[id][1])}${m.dePie != null ? ` (${t('de pie')}: ${Math.round(m.dePie)}°)` : ''}`;
+export const verMedida = (id, m) => `${t(MEDIDAS[id][0])}: ${m.valor.toFixed(MEDIDAS[id][2] ?? 0)}${t(MEDIDAS[id][1])}${m.dePie != null ? ` (${t('de pie')}: ${Math.round(m.dePie)}°)` : ''}`;
 
 /** Movilidad: poca o suficiente, dicho igual en el resultado y en los hallazgos. */
 export function movilidadEnPalabras(que, lado, poca) {
@@ -31,6 +33,10 @@ export function enPalabras(id, m, tipo) {
   const v = m.valor;
   const [que, lado] = id.split('_');
   if (que in UMBRALES.movilidad && lado) return movilidadEnPalabras(que, lado, pocaMovilidad(que, v));
+  if (que === 'aguanta') {
+    const pierna = lado === 'izq' ? t('Pierna izquierda') : t('Pierna derecha');
+    return Math.round(v) >= 30 ? t('{pierna}: aguantaste los 30 segundos', { pierna }) : t('{pierna}: aguantaste {n} segundos', { pierna, n: Math.round(v) });
+  }
   if (id.startsWith('frontal')) {
     const izq = id.endsWith('izq');
     const angulo = v - (m.dePie ?? 0);
@@ -61,6 +67,7 @@ export function enPalabras(id, m, tipo) {
     case 'rodilla_estira':
       if (v <= UMBRALES.noEstira) return m.lado === 'izq' ? t('Estiras bien la rodilla izquierda al caminar') : t('Estiras bien la rodilla derecha al caminar');
       return m.lado === 'izq' ? t('No terminas de estirar la rodilla izquierda al caminar') : t('No terminas de estirar la rodilla derecha al caminar');
+    case 'velocidad': return t('Caminas a unos {n} metros por segundo', { n: v.toFixed(1) });
     case 'ritmo_desigual': return v >= UMBRALES.ritmoDesigual ? t('Un paso te dura más que el otro') : t('Tus dos pasos duran parecido');
     default: return t('Das unos {n} pasos por minuto', { n: Math.round(v) });
   }

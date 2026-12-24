@@ -10,6 +10,8 @@
 
 ## Límites de medir con una cámara
 
+La lista de qué se puede medir y qué no está en [que-mide-la-camara.md](que-mide-la-camara.md).
+
 - Al comparar MediaPipe con un laboratorio 3D en caídas a una pierna (15 personas), el valor absoluto salió casi 19° más alto, pero el cambio respecto a un punto inicial sí fue fiable ([Heliyon 2024](https://doaj.org/article/2d283f6411874c82988f54dd2e60829f)). Por eso en la sentadilla contamos el cambio entre estar de pie y bajar. **Al caminar y en escaleras no tenemos ese punto de comparación, así que esas medidas son las menos fiables.**
 - La fiabilidad del ángulo frontal en 2D se ha estudiado en sentadilla a una pierna con la rodilla a 45° y 60° ([PMC9159712](https://pmc.ncbi.nlm.nih.gov/articles/PMC9159712)). Más abajo, en nuestras pruebas el ángulo se disparaba, por eso medimos a media bajada.
 - **De lado, doblar la rodilla se mide bastante bien.** Con un teléfono y MediaPipe, en 27 adultos sanos, el error medio fue de 3° a 4° frente a sensores en el cuerpo. Llega de un resumen de buscador; falta localizar y leer el artículo.

@@ -23,9 +23,11 @@ export const EJERCICIOS = [
     como: 'Usa un escalón bajo, de unos 10 cm (4 pulgadas), y agárrate a algo. Sube con una pierna y baja despacio. La rodilla apunta hacia el pie.' },
   { id: 'puente_una', nombre: 'Puente con una pierna', nivel: 3, zonas: ['cadera'], dosis: '3 series de 8 por lado',
     como: 'Igual que el puente, pero con un solo pie en el suelo. No dejes que la cadera se tuerza.' },
-  // movilidad: solo salen si una prueba vio que ahí falta movimiento, a cualquier nivel.
+  // movilidad: solo salen si una prueba vio que ahí falta movimiento o equilibrio, a cualquier nivel.
   { id: 'rodilla_pared', nombre: 'Rodilla a la pared', nivel: 1, movilidad: true, zonas: ['mov_tobillo'], tipos: ['pie'], dosis: '2 series de 10 por pierna, aguantando 2 segundos',
     como: 'Ponte de pie frente a una pared, con un pie delante. Lleva esa rodilla hacia la pared sin levantar el talón, y vuelve. La rodilla apunta hacia el pie.' },
   { id: 'deslizar_talon', nombre: 'Deslizar el talón', nivel: 1, movilidad: true, zonas: ['mov_rodilla'], dosis: '2 series de 10 por pierna',
     como: 'Acuéstate boca arriba con las piernas estiradas. Desliza un talón hacia el glúteo hasta donde no te duela. Estira la pierna del todo, despacio.' },
+  { id: 'una_pierna', nombre: 'Mantenerte en una pierna', nivel: 1, movilidad: true, zonas: ['equilibrio'], tipos: ['pie'], dosis: '3 veces por pierna, hasta 20 segundos',
+    como: 'Ponte de pie junto a una mesa o una encimera, con las manos apoyadas. Levanta un pie y aguanta. Cuando te sea fácil, apoya solo un dedo.' },
 ];

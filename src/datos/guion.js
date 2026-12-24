@@ -21,4 +21,4 @@ export const FIN_SIN_ESCALERA = 82;
 export const VOZ_ESCALERA = { s: 82, texto: 'Ahora sube y baja la escalera, agarrándote. Si te duele, no la hagas.' };
 
 /** Un solo movimiento: la voz dice sus mismos pasos. */
-export const vozDe = (act) => [{ s: 0, texto: act.pasos[1] }, { s: 5, texto: act.pasos[2] }, ...(act.pasos[3] ? [{ s: 25, texto: act.pasos[3] }] : [])];
+export const vozDe = (act) => act.pasos.slice(1).map((texto, i) => ({ s: (act.voz ?? [0, 5, 25])[i], texto }));

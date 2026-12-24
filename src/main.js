@@ -4,7 +4,7 @@ import { curva } from './analisis/curva.js';
 import { ACTIVIDADES } from './datos/actividades.js';
 import { EJERCICIOS } from './datos/ejercicios.js';
 import { ALERTAS } from './datos/seguridad.js';
-import { LADO, INICIO, TIEMPO, DONDE, CUANDO, PASA, TAREAS, DOLIO, leerConsulta, resumenConsulta, sillaBaja } from './datos/consulta.js';
+import { LADO, INICIO, TIEMPO, DONDE, CUANDO, PASA, HUESOS, TAREAS, DOLIO, leerConsulta, leerHuesos, caminaDespacio, resumenConsulta, sillaBaja } from './datos/consulta.js';
 import { DIAGNOSTICOS, EVITAR } from './datos/diagnosticos.js';
 import { MEDIDAS, verMedida, enPalabras } from './datos/medidas.js';
 import { numero, aKilos, deKilos, metrosACm, piesACm, cmAPies, verPeso, verAltura } from './datos/unidades.js';
@@ -106,6 +106,7 @@ function inicio() {
     <section class="banda preguntas"><h2>${t('Preguntas')}</h2><div>
       ${pregunta(t('¿Tengo que pagar o crear una cuenta?'), t('No. Abres la página y empiezas.'))}
       ${pregunta(t('¿Qué necesito?'), t('Internet, un teléfono o computadora con un video tuyo, y espacio para que se vea tu cuerpo entero.'))}
+      ${pregunta(t('¿Qué puede ver la cámara y qué no?'), t('Ve cómo te mueves: cuánto doblas las piernas, si una rodilla se va hacia un lado, tu equilibrio y tu velocidad al caminar. No ve los huesos, el cartílago ni los ligamentos, y no mide tu fuerza ni tu densidad ósea.'))}
       ${pregunta(t('¿Y si me operaron o tengo una resonancia?'), t('La página te lo pregunta. Si tu médico todavía no te deja hacer ejercicio, no te dará ejercicios.'))}
       ${pregunta(t('¿Quién revisó los ejercicios?'), t('Son ejercicios comunes para el muslo y la cadera, apoyados en estudios publicados. Todavía no los ha revisado un profesional de la salud.'))}</div></section>
     <section class="banda ayudar"><div><h2>${t('¿Eres fisioterapeuta, médico o programador?')}</h2><p>${t('Este proyecto es abierto y necesita quien lo revise y lo mejore.')}</p>
@@ -216,7 +217,7 @@ function cuerpo() {
 function consulta() {
   const d = estado.datos; const c = d.consulta;
   c.puede ??= 5;
-  const guardar = () => { d.consulta = { lado: elegido('lado'), inicio: elegido('inicio'), tiempo: elegido('tiempo'), donde: marcadas('donde'), cuando: marcadas('cuando'), pasa: marcadas('pasa'),
+  const guardar = () => { d.consulta = { lado: elegido('lado'), inicio: elegido('inicio'), tiempo: elegido('tiempo'), donde: marcadas('donde'), cuando: marcadas('cuando'), pasa: marcadas('pasa'), huesos: marcadas('huesos'),
     tarea: $('#tarea').value || null, puede: Number($('#puede').value) }; };
   const una = (nombre, titulo, lista) => `<fieldset><legend>${titulo}</legend>${elegir(nombre, lista.map((o) => [o.id, t(o.texto)]), c[nombre])}</fieldset>`;
   const varias = (nombre, titulo, lista) => `<h2>${titulo}</h2>${casillas(nombre, lista, c[nombre] ?? [])}`;
@@ -229,6 +230,7 @@ function consulta() {
     ${una('tiempo', t('¿Desde hace cuánto?'), TIEMPO)}
     ${varias('cuando', t('¿Cuándo te duele?'), CUANDO)}
     ${varias('pasa', t('¿Te pasa algo de esto?'), PASA)}
+    ${varias('huesos', t('Sobre tus huesos, ¿te ha pasado algo de esto?'), HUESOS)}
     <label class="campo" for="tarea">${t('¿Qué es lo que más te cuesta hacer?')}<select id="tarea"><option value="">${t('Nada en especial')}</option>${TAREAS.map((o) => `<option value="${o.id}" ${o.id === c.tarea ? 'selected' : ''}>${t(o.texto)}</option>`).join('')}</select></label>
     <fieldset id="cuanto" ${c.tarea ? '' : 'hidden'}><legend><label for="puede">${t('¿Cuánto puedes hacerlo hoy?')}</label></legend>
       <p class="dolor"><output id="n">${c.puede}</output> ${t('de 10')}</p><input id="puede" type="range" min="0" max="10" value="${c.puede}">
@@ -384,17 +386,17 @@ async function tapar(i) {
 
 function videos() {
   const listos = Object.values(estado.resultados).filter((r) => r.valido).length;
-  const contado = (a, n) => (a.tipo === 'movilidad' ? t('Listo. Vi el movimiento {n} veces.', { n }) : a.tipo === 'pasos' ? t('Listo. Vi {n} pasos.', { n }) : n === 1 ? t('Listo. Vi 1 sentadilla.') : t('Listo. Vi {n} sentadillas.', { n }));
+  const contado = (a, n) => (a.tipo === 'equilibrio' ? t('Listo. Vi cuánto aguantas en una pierna.') : a.tipo === 'movilidad' ? t('Listo. Vi el movimiento {n} veces.', { n }) : a.tipo === 'pasos' ? t('Listo. Vi {n} pasos.', { n }) : n === 1 ? t('Listo. Vi 1 sentadilla.') : t('Listo. Vi {n} sentadillas.', { n }));
   // Sin la prueba de la silla si puede hacerle daño.
   const conSilla = estado.datos.dolor < 7 && !estado.datos.evitar.includes('sentadilla') && !estado.datos.consulta.pasa?.includes('falla');
   const puede = estado.datos.dolor < 7 && !estado.datos.consulta.pasa?.includes('falla');
-  const deMovilidad = puede ? ACTIVIDADES.filter((a) => a.tipo === 'movilidad' && !a.evita.some((e) => estado.datos.evitar.includes(e))) : [];
+  const deMovilidad = puede ? ACTIVIDADES.filter((a) => a.evita && !a.evita.some((e) => estado.datos.evitar.includes(e))) : [];
   const seccion = (a) => {
     const r = estado.resultados[a.id];
     return `<section class="prueba"><div>${dibujoGrabacion(a.id, t('Así tienes que verte en la pantalla'))}</div><div>
       <h2>${t(a.nombre)}</h2>
       ${r ? `<p class="estado ${r.valido ? 'bien' : 'mal'}">${r.valido ? contado(a, r.repeticiones) : t(r.motivo)}</p>` : ''}
-      ${r?.falta ? `<p>${r.falta === 'izq' ? t('Me faltó ver la pierna izquierda. Para comparar, repite el video dándote la vuelta.') : t('Me faltó ver la pierna derecha. Para comparar, repite el video dándote la vuelta.')}</p>` : ''}
+      ${r?.falta && a.tipo === 'equilibrio' ? `<p>${r.falta === 'izq' ? t('No vi que te apoyaras solo en la pierna izquierda. Si no pudiste, díselo a un profesional.') : t('No vi que te apoyaras solo en la pierna derecha. Si no pudiste, díselo a un profesional.')}</p>` : r?.falta ? `<p>${r.falta === 'izq' ? t('Me faltó ver la pierna izquierda. Para comparar, repite el video dándote la vuelta.') : t('Me faltó ver la pierna derecha. Para comparar, repite el video dándote la vuelta.')}</p>` : ''}
       ${r?.valido ? `<fieldset class="dolio"><legend>${t('¿Te dolió al hacerlo?')}</legend>${elegir(`dolio_${a.id}`, DOLIO.map((o) => [o.id, t(o.texto)]), estado.datos.dolioAl[a.id])}</fieldset>` : ''}
       <ol>${a.pasos.map((p) => `<li>${t(p)}</li>`).join('')}</ol>
       ${botonesVideo(a.id)}</div></section>`;
@@ -412,8 +414,8 @@ function videos() {
       <ol>${guionTodo()}</ol>
       ${botonesVideo('todo')}</section>
     <h2>${t('O un video por movimiento')}</h2>
-    ${ACTIVIDADES.filter((a) => a.tipo !== 'movilidad').map(seccion).join('')}
-    ${deMovilidad.length ? `<h2>${t('Pruebas de movilidad')}</h2><p>${t('Miden cuánto se doblan tu tobillo, tu rodilla y tu cadera, y si una pierna llega menos que la otra. Van en videos aparte.')}</p>${deMovilidad.map(seccion).join('')}` : ''}
+    ${ACTIVIDADES.filter((a) => !a.evita).map(seccion).join('')}
+    ${deMovilidad.length ? `<h2>${t('Pruebas de movilidad y equilibrio')}</h2><p>${t('Miden cuánto se doblan tu tobillo, tu rodilla y tu cadera, si una pierna llega menos que la otra y cuánto aguantas en una sola. Van en videos aparte.')}</p>${deMovilidad.map(seccion).join('')}` : ''}
     ${conSilla ? `<section class="prueba"><div>${dibujoEjercicio('silla', '')}</div><div><h2>${t('La prueba de la silla')} <small>${t('(opcional)')}</small></h2>
       ${Number.isFinite(estado.datos.silla) ? `<p class="estado bien">${t('Te levantaste {n} veces.', { n: estado.datos.silla })}</p>` : ''}
       <p>${t('Cuántas veces te levantas de una silla en 30 segundos. Es una prueba de fuerza que usan los fisioterapeutas. No hace falta video.')}</p>
@@ -545,7 +547,7 @@ function revisar(archivo, repetir, usar) {
 /** Un video y varios movimientos: cada resultado apunta a su parte del mismo video. */
 async function procesarTodo(archivo) {
   const video = await leer(archivo, MAX_TODO);
-  if (video) reconocido(video, separar(video.cuadros, video.aspecto));
+  if (video) reconocido(video, separar(video.cuadros, video.aspecto, estado.datos.estatura));
 }
 
 const minuto = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -610,7 +612,7 @@ async function leer(archivo, maximo) {
 async function procesar(act, archivo) {
   const video = await leer(archivo, act.segundos);
   if (!video) return;
-  const r = analizar(video.cuadros, act, video.aspecto);
+  const r = analizar(video.cuadros, act, video.aspecto, estado.datos.estatura);
   estado.videos[act.id]?.cerrar();
   delete estado.videos[act.id];
   estado.resultados[act.id] = r;
@@ -679,12 +681,13 @@ async function resultado() {
   const d = estado.datos;
   const hallazgos = buscarHallazgos(estado.resultados, ACTIVIDADES);
   const plan = crearPlan(d, hallazgos);
+  const huesos = leerHuesos(d);
   const hechos = ACTIVIDADES.filter((a) => estado.resultados[a.id]?.valido);
   const nombres = (lista, ids) => lista.filter((x) => ids.includes(x.id)).map((x) => t(x.texto)).join('; ');
   pantalla(`
     <h1>${hallazgos.length ? t('Esto vi en tus videos') : t('No vi nada raro en tus videos')}</h1>
     <p>${hallazgos.length ? t('Son pistas, no la causa segura de tu dolor.') : t('Eso no quiere decir que no tengas nada: hay cosas que una cámara no puede ver. Los ejercicios de abajo te sirven igual.')}</p>
-    ${hechos.some((a) => a.vista === 'frente') ? '' : `<p class="aviso">${t('Solo tengo videos de lado. Para ver si la rodilla se va hacia adentro o hacia afuera, haz uno de frente.')}</p>`}
+    ${hechos.some((a) => a.vista === 'frente' && a.tipo !== 'equilibrio') ? '' : `<p class="aviso">${t('Solo tengo videos de lado. Para ver si la rodilla se va hacia adentro o hacia afuera, haz uno de frente.')}</p>`}
     ${mapaHTML(hallazgos)}
     ${hallazgos.map((h, i) => `<article class="hallazgo">
       <h2>${h.titulo}</h2>
@@ -694,6 +697,10 @@ async function resultado() {
     <h2>${t('Lo que miré en cada video')}</h2>
     ${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul class="visto">${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${enPalabras(k, m, a.tipo)}.</li>`).join('')}</ul><p class="noimprimir"><button class="segundo" data-ver="${a.id}">${t('Ver mi movimiento')}</button></p>`).join('')}
     ${Number.isFinite(d.silla) ? `<h3>${t('La prueba de la silla')}</h3><p>${t('Te levantaste {n} veces.', { n: d.silla })} ${sillaBaja(d.edad, d.silla) ? t('Es poco para tu edad y puede subir el riesgo de caerte. Coméntaselo a un profesional.') : t('Repítela en unas semanas para ver si ganas fuerza.')}</p>` : ''}
+    ${caminaDespacio(d.edad, estado.resultados.caminar_lado?.medidas?.velocidad?.valor) ? `<p class="aviso">${t('Caminas despacio. Desde los 60 años conviene contárselo a un médico, porque puede ser falta de fuerza o de equilibrio. En un sitio pequeño también se camina más despacio.')}</p>` : ''}
+    <h2>${t('Tus huesos')}</h2>
+    <p>${t('Una cámara no puede ver si tus huesos son fuertes o débiles. Eso lo mide una densitometría, una prueba rápida con muy pocos rayos X que pide un médico.')}</p>
+    ${huesos.aviso ? `<p class="aviso">${huesos.aviso}</p>` : ''}
     <p><button class="enlace" data-ir="tecnico">${t('¿Cómo lo sabe? Ver los números y cómo funciona')}</button></p>
     <h2 class="titular">${t('Tus ejercicios')}</h2>
     <p>${t('Hazlos 3 días a la semana, por ejemplo lunes, miércoles y viernes. Una serie es hacer todas las repeticiones seguidas; descansa un minuto entre series.')}</p>
@@ -786,7 +793,7 @@ function tecnico(regreso) {
     <h1>${t('Cómo funciona por dentro')}</h1>
     <p>${t('Esta parte es para personas técnicas y profesionales. No hace falta leerla para usar la página.')}</p>
     <h2>${t('Del video a los puntos')}</h2>
-    <p>${t('El navegador toma 15 imágenes por segundo, hasta 30 segundos (50 en las pruebas de movilidad, 120 si es un solo video con todo). En cada una, el modelo MediaPipe Pose Landmarker busca 33 puntos del cuerpo: la versión más precisa (heavy, 30 MB), o la normal (full, 9 MB) si tu conexión es lenta, ahorras datos o tu equipo tiene poca memoria. Todo corre en tu equipo con WebAssembly; de fuera solo se descarga el modelo.')}</p>
+    <p>${t('El navegador toma 15 imágenes por segundo, hasta 30 segundos (50 en las pruebas de movilidad, 80 en la de equilibrio, 120 si es un solo video con todo). En cada una, el modelo MediaPipe Pose Landmarker busca 33 puntos del cuerpo: la versión más precisa (heavy, 30 MB), o la normal (full, 9 MB) si tu conexión es lenta, ahorras datos o tu equipo tiene poca memoria. Todo corre en tu equipo con WebAssembly; de fuera solo se descarga el modelo.')}</p>
     <p>${t('Se usan sobre todo hombros, caderas, rodillas, tobillos y pies. Antes de medir se quitan los saltos sueltos (filtro de Hampel) y el temblor (Butterworth de ida y vuelta a 4 Hz), que recorta menos el movimiento que un promedio.')}</p>
     <h2>${t('Qué quiere decir el signo del desvío de rodilla')}</h2>
     ${dibujoAngulos([t('Adentro'), t('Recta'), t('Afuera')])}
@@ -796,13 +803,15 @@ function tecnico(regreso) {
       <li>${t('En sentadillas: a media bajada, comparado con estar de pie. Más abajo el ángulo en 2D engaña.')}</li>
       <li>${t('Al caminar de lado: solo la pierna que queda más cerca del teléfono. Para mirar la otra, camina en sentido contrario.')}</li>
       <li>${t('Movilidad: la mediana de las 3 veces que más se movió cada pierna, siempre la más cercana al teléfono. En el tobillo solo cuenta con el talón en el suelo, y al darte la vuelta se cancela un teléfono torcido.')}</li>
+      <li>${t('Equilibrio: el rato más largo, hasta 30 segundos, con un tobillo más alto que el otro y sin saltos. No mide el temblor del cuerpo ni sabe si te agarraste.')}</li>
+      <li>${t('Velocidad al caminar: lo que avanza la cadera en la imagen, usando tu altura como regla. Sin tu altura no sale. Es aproximada.')}</li>
       <li>${t('Cada paso o sentadilla se mide por separado. Algo se señala solo si aparece en al menos 6 de cada 10.')}</li>
       <li>${t('En un solo video con todo: los pies quietos y la cadera bajando son una sentadilla; un pie quieto y el otro avanzando, un paso. La escalera se distingue porque la cadera sube o baja en la imagen, y puede confundirse con caminar.')}</li>
       <li>${t('El balanceo compara los dos lados, y así un teléfono torcido se cancela.')}</li></ul>
     <h2>${t('Qué tan fiable es')}</h2>
     <p>${t('Es una sola cámara en 2D y puede fallar varios grados. En un estudio con 15 personas que saltaban y caían en una pierna, MediaPipe dio unos 19° más que un laboratorio 3D, aunque los cambios sí coincidían. Los límites de esta página los elegimos nosotros y no los ha validado un profesional.')}</p>
     ${hechos.length ? `<h2>${t('Tus números')}</h2>${hechos.map((a) => `<h3>${t(a.nombre)}</h3><ul>${Object.entries(estado.resultados[a.id].medidas).map(([k, m]) => `<li>${verMedida(k, m)}</li>`).join('')}</ul>`).join('')}` : ''}
-    <p><a href="https://github.com/Melvinbryantt/CareFromZero/tree/main/src/analisis" target="_blank" rel="noopener">${t('Ver el código')}</a> · <a href="https://github.com/Melvinbryantt/CareFromZero/blob/main/docs/evidencia.md" target="_blank" rel="noopener">${t('Ver los estudios')}</a></p>
+    <p><a href="https://github.com/Melvinbryantt/CareFromZero/tree/main/src/analisis" target="_blank" rel="noopener">${t('Ver el código')}</a> · <a href="https://github.com/Melvinbryantt/CareFromZero/blob/main/docs/evidencia.md" target="_blank" rel="noopener">${t('Ver los estudios')}</a> · <a href="https://github.com/Melvinbryantt/CareFromZero/blob/main/docs/que-mide-la-camara.md" target="_blank" rel="noopener">${t('Qué mide la cámara y qué no')}</a></p>
     <div class="fila"><button data-ir="atras">${t('Volver')}</button></div>`, { volver: () => tecnico(regreso), acciones: { atras: regreso } });
 }
 

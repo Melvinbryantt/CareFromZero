@@ -1,6 +1,6 @@
 import { t } from '../idiomas/index.js';
 import { EJERCICIOS } from '../datos/ejercicios.js';
-import { leerConsulta } from '../datos/consulta.js';
+import { leerConsulta, leerHuesos } from '../datos/consulta.js';
 import { DIAGNOSTICOS } from '../datos/diagnosticos.js';
 
 /** datos: { edad, peso, estatura, dolor (0-10), alertas: [], diagnosticos: [], evitar: [], consulta, dolioAl: { idActividad: 'no' | 'poco' | 'mucho' } } */
@@ -16,7 +16,7 @@ export function crearPlan(datos, hallazgos) {
   if (datos.edad < 18) avisos.push(t('Haz este plan con una persona adulta, y pregúntale antes a un profesional.'));
   if (datos.dolor >= 7) avisos.push(t('Tienes mucho dolor. Intenta que te vea un profesional antes de empezar.'));
 
-  if (consulta.suave) nivel = 1;
+  if (consulta.suave || leerHuesos(datos).suave) nivel = 1;
   avisos.push(...consulta.avisos);
   if (Object.values(datos.dolioAl ?? {}).includes('mucho')) {
     nivel = 1;

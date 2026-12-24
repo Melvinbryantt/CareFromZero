@@ -35,6 +35,7 @@ const METAS = {
   frontal: [Math.abs, 6], balanceo: [abre, 4], caida_cadera: [abre, 5], desvio_cadera: [Math.abs, 5], tronco_lado: [Math.abs, 5],
   talon: [abre, 4], rodilla_dobla: [(v) => abre(60 - v), 10], rodilla_estira: [abre, 8], ritmo_desigual: [abre, 12],
   tobillo: [(v) => abre(45 - v), 6], dobla: [(v) => abre(130 - v), 10], recta: [abre, 8], sube: [(v) => abre(120 - v), 10],
+  aguanta: [(v) => abre(30 - v), 8], velocidad: [(v) => abre(1.2 - v), 0.15],
 };
 /** Las medidas de cada pierna (frontal_izq, tobillo_der...) comparten meta. */
 const metaDe = (id) => METAS[id] ?? METAS[id?.replace(/_(izq|der)$/, '')];

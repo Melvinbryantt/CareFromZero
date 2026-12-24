@@ -18,4 +18,7 @@ export const ACTIVIDADES = [
     pasos: ['Ponte de lado al teléfono, a unos 3 pasos, con las manos en una pared.', 'Quédate de pie, quieto, 2 segundos.', 'Adelanta la pierna más cercana al teléfono y lleva esa rodilla hacia la pared, sin levantar el talón, 3 veces.', 'Date la vuelta, quédate quieto 2 segundos y hazlo con la otra pierna.'] },
   { id: 'mov_cadera', nombre: 'Subir la rodilla', tipo: 'movilidad', mide: 'cadera', vista: 'lado', segundos: 50, evita: ['pie'],
     pasos: ['Ponte de lado al teléfono, a unos 3 pasos, agarrado a una silla.', 'Quédate de pie, quieto, 2 segundos.', 'Sube la rodilla más cercana al teléfono hacia el pecho, sin echarte hacia atrás, despacio, 3 veces.', 'Date la vuelta, quédate quieto 2 segundos y hazlo con la otra pierna.'] },
+  // voz: segundo en que se dice cada paso, para dar 30 segundos a cada pierna.
+  { id: 'equilibrio', nombre: 'Equilibrio en una pierna', tipo: 'equilibrio', vista: 'frente', segundos: 80, voz: [0, 5, 42], evita: ['pie'],
+    pasos: ['Ponte de frente al teléfono, a unos 3 pasos, con una mesa o una pared al alcance de la mano. Si te mareas o te has caído hace poco, no hagas esta.', 'Quédate de pie, quieto, con los dos pies en el suelo, 2 segundos.', 'Levanta un pie y aguanta hasta 30 segundos. Si te vas a caer, agárrate y apoya el pie.', 'Descansa con los dos pies en el suelo y hazlo con la otra pierna.'] },
 ];

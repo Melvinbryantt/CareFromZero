@@ -5,6 +5,7 @@ import {
   doblez, anguloFrontal, inclinacionTronco, caidaCadera, anchoRelativo,
 } from './geometria.js';
 import { medirMovilidad } from './movilidad.js';
+import { medirEquilibrio } from './equilibrio.js';
 import { suavizar, sinSaltos } from './filtro.js';
 
 const LADOS = ['izq', 'der'];
@@ -101,7 +102,8 @@ export function repeticiones(cuadros) {
 
 const invalido = (motivo) => ({ valido: false, motivo });
 
-export function analizar(cuadros, actividad, aspecto = 1) {
+/** estatura: en cm, si la persona la dio. Es la única regla que hay en la imagen: sin ella no hay velocidad. */
+export function analizar(cuadros, actividad, aspecto = 1, estatura = null) {
   const todos = preparar(cuadros, aspecto);
   const conCuerpo = todos.filter((c) => c.puntos);
   if (conCuerpo.length < 10) return invalido('No pude ver el cuerpo en el video. Graba con más luz y deja que se vea todo tu cuerpo.');
@@ -115,6 +117,11 @@ export function analizar(cuadros, actividad, aspecto = 1) {
     return r.valido ? { ...r, calidad: conCuerpo.length / todos.length } : r;
   }
 
+  if (actividad.tipo === 'equilibrio') {
+    const r = medirEquilibrio(conCuerpo);
+    return r.valido ? { ...r, calidad: conCuerpo.length / todos.length } : r;
+  }
+
   // De lado basta con la pierna que mejor se ve.
   const vis = (l) => mediana(conCuerpo.map((c) => Math.min(...PIERNA(l).map((i) => c.puntos[i].v))));
   const cercano = vis('izq') >= vis('der') ? 'izq' : 'der';
@@ -124,7 +131,7 @@ export function analizar(cuadros, actividad, aspecto = 1) {
   if (calidad < 0.4 || buenos.length < 10) return invalido('Tus piernas no se ven completas. Aleja el teléfono hasta que se vean tu cabeza y tus pies.');
 
   const medir = { sentadilla: actividad.vista === 'lado' ? sentadillaLado : sentadillaFrente, pasos: actividad.vista === 'lado' ? pasosLado : pasosFrente }[actividad.tipo];
-  const r = medir(buenos, cercano);
+  const r = medir(buenos, cercano, estatura);
   return r.valido ? { ...r, calidad } : r;
 }
 
@@ -239,7 +246,32 @@ function ritmoDesigual(c, cruces) {
   return (Math.abs(a - b) / ((a + b) / 2)) * 100;
 }
 
-function pasosLado(c, l) {
+/** Del hombro al tobillo hay unas 0,78 veces la estatura (tablas de Drillis y Contini). */
+const HOMBRO_TOBILLO = 0.78;
+
+/** Metros por segundo al cruzar de lado, o null si no se puede saber. El teléfono tiene que estar quieto. */
+export function velocidad(c, estatura) {
+  if (!estatura) return null;
+  const alto = ({ puntos: p }) => Math.max(p[27].y, p[28].y) - medio(p[11], p[12]).y;
+  const x = ({ puntos: p }) => medio(p[23], p[24]).x;
+  const ratos = [];
+  for (let i = 7; i < c.length - 7; i++) {
+    const [a, b] = [c[i - 7], c[i + 7]];
+    const dt = b.t - a.t;
+    if (dt > 1.5) continue; // faltan cuadros en medio
+    const porMetro = mediana(c.slice(i - 7, i + 8).map(alto)) / ((HOMBRO_TOBILLO * estatura) / 100);
+    if (porMetro > 0) ratos.push({ v: (x(b) - x(a)) / porMetro / dt, porMetro });
+  }
+  // Si se ve cada vez más grande o más chico, no cruza: se acerca o se aleja, y la cuenta no vale.
+  const tam = ratos.map((r) => r.porMetro);
+  if (ratos.length < 15 || percentil(tam, 0.9) > 1.3 * percentil(tam, 0.1)) return null;
+  // Fuera los ratos parado o dándose la vuelta.
+  const rapido = percentil(ratos.map((r) => Math.abs(r.v)), 0.9);
+  const v = mediana(ratos.map((r) => Math.abs(r.v)).filter((q) => q > 0.5 * rapido));
+  return v >= 0.2 && v <= 3 ? v : null; // en una cinta no avanza en la imagen
+}
+
+function pasosLado(c, l, estatura) {
   const cruces = [];
   let signo = 0;
   let ultimo = 0; // última vez que las piernas estaban claramente separadas
@@ -258,6 +290,7 @@ function pasosLado(c, l) {
   const cuando = (v) => andando[flexion.reduce((m, f, i) => (Math.abs(f - v) < Math.abs(flexion[m] - v) ? i : m), 0)].t;
   const dobla = percentil(flexion, 0.93); const estira = percentil(flexion, 0.1);
   const desigual = ritmoDesigual(c, cruces);
+  const rapidez = velocidad(andando, estatura);
   return {
     valido: true,
     repeticiones: cruces.length,
@@ -265,6 +298,7 @@ function pasosLado(c, l) {
       rodilla_dobla: { valor: dobla, t: cuando(dobla), lado: l },
       rodilla_estira: { valor: estira, t: cuando(estira), lado: l },
       ...(desigual == null ? {} : { ritmo_desigual: { valor: desigual, t } }),
+      ...(rapidez == null ? {} : { velocidad: { valor: rapidez, t } }),
       cadencia: { valor: (60 * (cruces.length - 1)) / (cruces.at(-1) - cruces[0]), t },
       tronco_adelante: { valor: mediana(c.map((x) => Math.abs(inclinacionTronco(x.puntos)))), t },
     },

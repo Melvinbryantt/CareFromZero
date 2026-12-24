@@ -29,7 +29,7 @@ function desnivel(c) {
  * → { partes: [{ id, desde, hasta, resultado }], motivos: [texto] }
  * motivos: sentadillas que se vieron pero no se pudieron medir.
  */
-export function separar(cuadros, aspecto = 1) {
+export function separar(cuadros, aspecto = 1, estatura = null) {
   const c = preparar(cuadros, aspecto).filter((x) => x.puntos);
   const partes = []; const motivos = [];
   if (c.length < 10) return { partes, motivos };
@@ -49,7 +49,7 @@ export function separar(cuadros, aspecto = 1) {
 
   const probar = (id, ini, fin) => {
     const desde = c[ini].t; const hasta = c[fin].t;
-    const resultado = analizar(cuadros.filter((x) => x.t >= desde && x.t <= hasta), act(id), aspecto);
+    const resultado = analizar(cuadros.filter((x) => x.t >= desde && x.t <= hasta), act(id), aspecto, estatura);
     if (resultado.valido) partes.push({ id, desde, hasta, resultado });
     return resultado;
   };

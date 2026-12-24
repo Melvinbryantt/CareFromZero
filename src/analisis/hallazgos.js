@@ -21,6 +21,7 @@ export const UMBRALES = {
   // Prudentes: por debajo de lo habitual, porque la cámara se queda corta en los ángulos grandes y se pasa en los pequeños.
   movilidad: { tobillo: 28, dobla: 95, recta: 18, sube: 85 },
   entrePiernas: { tobillo: 8, dobla: 15, sube: 15 },
+  equilibrio: { poco: 5, diferencia: 10 }, // segundos en una pierna
   repite: 0.6, // parte de los pasos o repeticiones en que tiene que verse
 };
 const nivel = (v, u) => (v >= u.marcado ? 'marcado' : v >= u.observar ? 'observar' : null);
@@ -178,6 +179,23 @@ export function buscarHallazgos(resultados, actividades) {
         titulo: menos === 'izq' ? t('Tu pierna izquierda se mueve menos que la derecha') : t('Tu pierna derecha se mueve menos que la izquierda'),
       }, detalle(t('izquierda {a}°, derecha {b}°', { a: g(izq.valor), b: g(der.valor) }), r.medidas[`${que}_${menos}`].t));
     }
+  }
+
+  for (const act of actividades) {
+    const r = resultados[act.id];
+    if (!r?.valido || act.tipo !== 'equilibrio') continue;
+    const [izq, der] = [r.medidas.aguanta_izq, r.medidas.aguanta_der];
+    const detalle = (texto, momento) => ({ actividad: act.id, nivel: 'observar', t: momento, nombre: t(act.nombre), texto });
+    const base = { nivel: 'observar', zonas: ['equilibrio', 'cadera', 'control'], partes: ['pies'],
+      significa: t('Al caminar y en las escaleras, cada paso se apoya en una sola pierna. Puede costar por dolor, por falta de fuerza o de equilibrio, y con los años es más difícil.'),
+      hacer: t('Practicar agarrado a algo firme. Si te has caído o te mareas, que te vea un profesional.') };
+    const pocas = [['izq', izq], ['der', der]].filter(([, m]) => m && m.valor < UMBRALES.equilibrio.poco);
+    for (const [l, m] of pocas) agregar(`aguanta_${l}`, { ...base, titulo: l === 'izq' ? t('Te cuesta mantenerte sobre la pierna izquierda') : t('Te cuesta mantenerte sobre la pierna derecha') },
+      detalle(t('unos {n} segundos', { n: g(m.valor) }), m.t));
+    if (pocas.length || !izq || !der || Math.abs(izq.valor - der.valor) < UMBRALES.equilibrio.diferencia) continue;
+    const menos = izq.valor < der.valor ? izq : der;
+    agregar('menos_aguanta', { ...base, titulo: menos === izq ? t('Aguantas menos sobre la pierna izquierda') : t('Aguantas menos sobre la pierna derecha') },
+      detalle(t('izquierda {a} segundos, derecha {b}', { a: g(izq.valor), b: g(der.valor) }), menos.t));
   }
 
   // Primero lo que se repite en más videos; después lo más marcado.

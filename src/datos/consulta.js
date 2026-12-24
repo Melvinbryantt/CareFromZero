@@ -28,6 +28,14 @@ export const PASA = [
   { id: 'hincha', texto: 'Se hincha después de moverme' }, { id: 'falla', texto: 'Siento que se me va o que no me sostiene' },
   { id: 'traba', texto: 'A veces se engancha y luego se suelta' },
 ];
+/** Riesgo de huesos frágiles. No da un número: solo dice si vale la pena preguntar por una densitometría. */
+export const HUESOS = [
+  { id: 'fractura', texto: 'De adulto me rompí un hueso con una caída o un golpe leve' },
+  { id: 'altura', texto: 'He perdido altura o se me ha encorvado la espalda' },
+  { id: 'cortisona', texto: 'He tomado pastillas de cortisona (corticoides) más de 3 meses' },
+  { id: 'pronto', texto: 'La menopausia me llegó antes de los 45 años' }, { id: 'menopausia', texto: 'Ya pasé la menopausia' },
+  { id: 'familia', texto: 'Mi madre o mi padre se rompió la cadera' }, { id: 'tabaco', texto: 'Fumo, o bebo alcohol casi todos los días' },
+];
 /** Lo que más le cuesta. El id se guarda en el progreso, así que no se cambia. */
 export const TAREAS = [
   { id: 'escaleras', texto: 'Subir o bajar escaleras' }, { id: 'silla', texto: 'Levantarme de una silla' },
@@ -62,13 +70,26 @@ export function leerConsulta({ edad, consulta: c = {} }) {
   return { urgente: null, suave, avisos };
 }
 
+/** → { suave, aviso: texto | null }. Factores de las páginas del NHS y de la recomendación USPSTF de 2025 (docs/que-mide-la-camara.md). */
+export function leerHuesos({ edad, peso, estatura, consulta: c = {} }) {
+  const si = (...ids) => ids.some((id) => c.huesos?.includes(id));
+  const suave = si('fractura', 'altura');
+  if (suave) return { suave, aviso: t('Romperte un hueso con un golpe leve, o perder altura, puede ser señal de huesos frágiles. Pide cita y pregunta por una densitometría. Hasta entonces, no cargues peso doblando la espalda.') };
+  const delgado = Boolean(peso && estatura && peso / (estatura / 100) ** 2 < 18.5);
+  const pesa = si('cortisona', 'pronto') || (si('menopausia') && (edad >= 65 || delgado || si('familia', 'tabaco'))) || (edad >= 50 && (delgado || si('familia', 'tabaco')));
+  if (pesa) return { suave, aviso: t('Por lo que contestaste, vale la pena preguntarle a un médico si te conviene una densitometría. No quiere decir que tengas los huesos débiles.') };
+  return { suave, aviso: edad >= 65 ? t('A partir de los 65 años se recomienda a las mujeres hacerse una densitometría. Si eres hombre, pregúntale a tu médico si te hace falta.') : null };
+}
+/** Caminar a menos de 0,8 m/s se asocia con peor salud en personas mayores. */
+export const caminaDespacio = (edad, v) => edad >= 60 && v < 0.8;
+
 /** Lo contestado, en frases para el médico o la IA. */
 export function resumenConsulta({ consulta: c = {} }) {
   const uno = (lista, id) => lista.filter((x) => x.id === id).map((x) => t(x.texto)).join('');
   const varios = (lista, ids) => lista.filter((x) => ids?.includes(x.id)).map((x) => t(x.texto)).join('; ');
   return [
     [t('Rodilla que duele'), uno(LADO, c.lado)], [t('Dónde duele'), varios(DONDE, c.donde)], [t('Cómo empezó'), uno(INICIO, c.inicio)],
-    [t('Desde hace'), uno(TIEMPO, c.tiempo)], [t('Cuándo duele'), varios(CUANDO, c.cuando)], [t('Qué más le pasa'), varios(PASA, c.pasa)],
+    [t('Desde hace'), uno(TIEMPO, c.tiempo)], [t('Cuándo duele'), varios(CUANDO, c.cuando)], [t('Qué más le pasa'), varios(PASA, c.pasa)], [t('Sobre sus huesos'), varios(HUESOS, c.huesos)],
     [t('Lo que más le cuesta'), c.tarea ? `${uno(TAREAS, c.tarea)} (${t('{n} de 10', { n: c.puede })})` : ''],
   ].filter(([, v]) => v);
 }
