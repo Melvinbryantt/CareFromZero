@@ -1,4 +1,4 @@
-# Desde cero
+# OpenRelief
 
 Un programa gratis que mira un video tuyo caminando, haciendo sentadillas o en una escalera, mide cómo se mueven tus rodillas y tu cuerpo, y te propone ejercicios para empezar.
 
