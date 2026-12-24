@@ -29,6 +29,8 @@ npm test
 | `src/analisis/plan.js` | Elige los ejercicios |
 | `src/ia/caso.js` | Lo que se puede compartir con una IA, y las reglas que recibe |
 | `mcp/servidor.mjs` | Conexión MCP, solo lectura |
+| `src/idiomas/` | Traducciones |
+| `src/dibujos.js` | Dibujos de los ejercicios y de cómo grabarse |
 | `src/datos/` | Textos: pruebas, ejercicios, diagnósticos, alarmas |
 
 Lo que está en `analisis/` no depende del navegador, así que se prueba con `npm test`.
@@ -39,6 +41,14 @@ Lo que está en `analisis/` no depende del navegador, así que se prueba con `np
 - Probar en más teléfonos, ropa, cuerpos, tonos de piel y ayudas para caminar.
 - Medir la caída de la cadera al apoyar una pierna.
 - Comparar videos de la misma persona a lo largo de las semanas, guardando solo números y con su permiso.
-- Dibujos o animaciones de los ejercicios.
+- Animaciones de los ejercicios.
 - Posturas al dormir y al sentarse, empezando por consejos y sin video.
 - Otros idiomas.
+
+## Textos y traducciones
+
+Los textos se escriben en español dentro de `t('...')`, y ese mismo texto es la clave en `src/idiomas/en.js`. Si cambias un texto, cambia también su traducción: `npm test` avisa si falta alguna. Escribe para alguien sin estudios médicos ni técnicos.
+
+## Publicación
+
+Lo que entra en `main` se prueba y se publica solo como página web (`.github/workflows/publicar.yml`).

@@ -1,3 +1,6 @@
+import { t } from '../idiomas/index.js';
+import { UMBRALES } from '../analisis/hallazgos.js';
+
 /** Nombre y unidad de cada medida que devuelve analizar(). */
 export const MEDIDAS = {
   frontal_izq: ['Rodilla izquierda, desvío', '°'], frontal_der: ['Rodilla derecha, desvío', '°'],
@@ -5,4 +8,30 @@ export const MEDIDAS = {
   desvio_cadera: ['Desplazamiento de la cadera', '% del largo de la pierna'], flexion_rodilla: ['Rodilla doblada', '°'],
   tronco_adelante: ['Tronco inclinado', '°'], cadencia: ['Ritmo', ' pasos por minuto'],
 };
-export const verMedida = (id, m) => `${MEDIDAS[id][0]}: ${Math.round(m.valor)}${MEDIDAS[id][1]}${m.dePie != null ? ` (de pie: ${Math.round(m.dePie)}${MEDIDAS[id][1]})` : ''}`;
+export const verMedida = (id, m) => `${t(MEDIDAS[id][0])}: ${Math.round(m.valor)}${t(MEDIDAS[id][1])}${m.dePie != null ? ` (${t('de pie')}: ${Math.round(m.dePie)}°)` : ''}`;
+
+/** La misma medida dicha en palabras, sin grados. Usa los mismos umbrales que los hallazgos. */
+export function enPalabras(id, m, tipo) {
+  const v = m.valor;
+  if (id.startsWith('frontal')) {
+    const izq = id.endsWith('izq');
+    const angulo = v - (m.dePie ?? 0);
+    const limite = (tipo === 'sentadilla' ? UMBRALES.frontalSentadilla : UMBRALES.frontalPasos).observar;
+    if (angulo >= limite) return izq ? t('Tu rodilla izquierda se va hacia adentro') : t('Tu rodilla derecha se va hacia adentro');
+    if (tipo === 'sentadilla') return izq ? t('Tu rodilla izquierda no se mete hacia adentro') : t('Tu rodilla derecha no se mete hacia adentro');
+    if (angulo <= -limite) return izq ? t('Tu rodilla izquierda se va hacia afuera') : t('Tu rodilla derecha se va hacia afuera');
+    return izq ? t('Tu rodilla izquierda va casi recta') : t('Tu rodilla derecha va casi recta');
+  }
+  switch (id) {
+    case 'balanceo': return v >= UMBRALES.balanceo.observar ? t('Tu cuerpo se balancea de lado a lado') : t('Tu cuerpo casi no se balancea');
+    case 'inclinacion_fija':
+      if (Math.abs(v) < UMBRALES.inclinacionFija) return t('Tu cuerpo va casi derecho');
+      return v > 0 ? t('Tu cuerpo se inclina hacia la izquierda') : t('Tu cuerpo se inclina hacia la derecha');
+    case 'desvio_cadera':
+      if (Math.abs(v) < UMBRALES.desvioCadera.observar) return t('Repartes el peso parecido en las dos piernas');
+      return v > 0 ? t('Al bajar, cargas más la pierna izquierda') : t('Al bajar, cargas más la pierna derecha');
+    case 'flexion_rodilla': return v < 60 ? t('Bajas poco') : v <= 100 ? t('Bajas hasta la mitad, más o menos') : t('Bajas mucho');
+    case 'tronco_adelante': return v < UMBRALES.troncoRecto ? t('Tu espalda va casi recta') : v <= 45 ? t('Te inclinas un poco hacia adelante') : t('Te inclinas bastante hacia adelante');
+    default: return t('Das unos {n} pasos por minuto', { n: Math.round(v) });
+  }
+}

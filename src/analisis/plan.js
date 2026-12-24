@@ -1,3 +1,4 @@
+import { t } from '../idiomas/index.js';
 import { EJERCICIOS } from '../datos/ejercicios.js';
 import { DIAGNOSTICOS } from '../datos/diagnosticos.js';
 
@@ -9,13 +10,13 @@ export function crearPlan(datos, hallazgos) {
   let nivel = datos.dolor >= 5 ? 1 : 2;
   // Con más peso corporal cada repetición de pie carga más la rodilla: se empieza sin peso encima.
   if (imc >= 30 && datos.dolor >= 3) nivel = 1;
-  if (datos.edad >= 65) { nivel = 1; avisos.push('Haz los ejercicios de pie junto a algo firme donde sujetarte, y empieza con alguien cerca.'); }
-  if (datos.edad < 18) avisos.push('Haz este plan con una persona adulta y coméntalo antes con un profesional.');
-  if (datos.dolor >= 7) avisos.push('Tu dolor es alto. Intenta que te vea un profesional antes de empezar.');
+  if (datos.edad >= 65) { nivel = 1; avisos.push(t('Haz los ejercicios de pie junto a algo firme donde agarrarte, y con alguien cerca.')); }
+  if (datos.edad < 18) avisos.push(t('Haz este plan con una persona adulta, y pregúntale antes a un profesional.'));
+  if (datos.dolor >= 7) avisos.push(t('Tienes mucho dolor. Intenta que te vea un profesional antes de empezar.'));
 
   for (const d of DIAGNOSTICOS.filter((x) => datos.diagnosticos?.includes(x.id))) {
     if (d.suave) nivel = 1;
-    avisos.push(d.aviso);
+    avisos.push(t(d.aviso));
   }
 
   // Lo que prohibió el médico manda sobre todo lo demás.

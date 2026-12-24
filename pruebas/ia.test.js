@@ -7,16 +7,16 @@ import { join } from 'node:path';
 import { textoDelCaso, archivoDelCaso } from '../src/ia/caso.js';
 
 const caso = {
-  datos: { edad: 41, peso: 77, dolor: 4, diagnosticos: ['menisco'], evitar: ['escalon'], notas: 'nota-privada' },
+  datos: { edad: 41, peso: 77, unidadPeso: 'kg', dolor: 4, diagnosticos: ['menisco'], evitar: ['escalon'], notas: 'nota-privada' },
   resultados: { sentadilla_lado: { valido: true, repeticiones: 3, medidas: { flexion_rodilla: { valor: 88, t: 1 } } } },
   hallazgos: [], plan: { ejercicios: [{ nombre: 'Puente', dosis: '2 series' }] },
 };
 
 test('sin permiso, los datos de salud no aparecen', () => {
   const con = textoDelCaso(caso, { salud: true });
-  for (const x of ['41', '77 kg', 'menisco', 'Escalones', 'nota-privada']) assert.ok(con.includes(x), x);
+  for (const x of ['41', '77 kg', 'menisco', 'escalones', 'nota-privada']) assert.ok(con.includes(x), x);
   const sin = textoDelCaso(caso, { salud: false });
-  for (const x of ['41', '77', 'menisco', 'Escalones', 'nota-privada']) assert.ok(!sin.includes(x), x);
+  for (const x of ['41', '77', 'menisco', 'escalones', 'nota-privada']) assert.ok(!sin.includes(x), x);
   assert.ok(sin.includes('88°'));
 });
 

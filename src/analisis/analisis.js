@@ -95,11 +95,11 @@ const invalido = (motivo) => ({ valido: false, motivo });
 export function analizar(cuadros, actividad, aspecto = 1) {
   const todos = preparar(cuadros, aspecto);
   const conCuerpo = todos.filter((c) => c.puntos);
-  if (conCuerpo.length < 10) return invalido('No pude ver el cuerpo en el video. Prueba con más luz y con el cuerpo completo en la imagen.');
+  if (conCuerpo.length < 10) return invalido('No pude ver el cuerpo en el video. Graba con más luz y deja que se vea todo tu cuerpo.');
 
   const ancho = anchoRelativo(conCuerpo.map((c) => c.puntos));
-  if (actividad.vista === 'frente' && ancho < 0.55) return invalido('Este video parece grabado de lado o en diagonal. Para esta prueba hace falta verte de frente o de espaldas.');
-  if (actividad.vista === 'lado' && ancho > 0.45) return invalido('Este video parece grabado de frente o en diagonal. Para esta prueba hace falta verte de lado.');
+  if (actividad.vista === 'frente' && ancho < 0.55) return invalido('En este video no estás de frente al teléfono. Repítelo mirando justo hacia él, o justo de espaldas.');
+  if (actividad.vista === 'lado' && ancho > 0.45) return invalido('En este video no estás de lado al teléfono. Repítelo poniéndote justo de lado.');
 
   // De lado basta con la pierna que mejor se ve.
   const vis = (l) => mediana(conCuerpo.map((c) => Math.min(...PIERNA(l).map((i) => c.puntos[i].v))));
@@ -107,7 +107,7 @@ export function analizar(cuadros, actividad, aspecto = 1) {
   const necesarios = actividad.vista === 'lado' ? PIERNA(cercano) : [...PIERNA('izq'), ...PIERNA('der')];
   const buenos = conCuerpo.filter((c) => seVe(c.puntos, necesarios));
   const calidad = buenos.length / todos.length;
-  if (calidad < 0.4 || buenos.length < 10) return invalido('Las piernas se ven completas en muy pocas partes del video. Aleja el teléfono para que entren desde la cabeza hasta los pies.');
+  if (calidad < 0.4 || buenos.length < 10) return invalido('Tus piernas no se ven completas. Aleja el teléfono hasta que se vean tu cabeza y tus pies.');
 
   const medir = { sentadilla: actividad.vista === 'lado' ? sentadillaLado : sentadillaFrente, pasos: actividad.vista === 'lado' ? pasosLado : pasosFrente }[actividad.tipo];
   const r = medir(buenos, cercano);
@@ -116,14 +116,14 @@ export function analizar(cuadros, actividad, aspecto = 1) {
 
 function sentadillaFrente(c) {
   const { fondos, medios, dePie, pierna } = repeticiones(c);
-  if (!fondos.length || !medios.length) return invalido('No encontré ninguna sentadilla. Empieza de pie, baja despacio y vuelve a subir.');
+  if (!fondos.length || !medios.length) return invalido('No vi ninguna sentadilla. Empieza de pie, baja despacio y vuelve a subir.');
   // De frente, las rodillas se abren o cierran más o menos en espejo. Si en conjunto se van
   // hacia un lado de la imagen, la cámara estaba en diagonal.
   const corrida = (l) => {
     const m = (is) => mediana(is.map((i) => c[i].puntos[P.rodilla[l]].x - c[i].puntos[P.tobillo[l]].x));
     return (m(fondos.flat()) - (dePie.length ? m(dePie) : 0)) / pierna;
   };
-  if (Math.abs(corrida('izq') + corrida('der')) / 2 > 0.09) return invalido('La cámara parece estar en diagonal. Ponla justo de frente a ti y repite.');
+  if (Math.abs(corrida('izq') + corrida('der')) / 2 > 0.09) return invalido('El teléfono no estaba justo de frente a ti. Muévelo y repite el video.');
   const medidas = {};
   const media = medios.flat();
   const abajo = fondos.flat();
@@ -153,7 +153,7 @@ function sentadillaFrente(c) {
 
 function sentadillaLado(c, l) {
   const { fondos } = repeticiones(c);
-  if (!fondos.length) return invalido('No encontré ninguna sentadilla. Empieza de pie, baja despacio y vuelve a subir.');
+  if (!fondos.length) return invalido('No vi ninguna sentadilla. Empieza de pie, baja despacio y vuelve a subir.');
   const abajo = fondos.flat();
   const flexion = (i) => doblez(...PIERNA(l).map((k) => c[i].puntos[k]));
   const t = c[fondos[0][Math.floor(fondos[0].length / 2)]].t;
@@ -170,7 +170,7 @@ function sentadillaLado(c, l) {
 function pasosFrente(c) {
   const ap = apoyos(c);
   const pasos = { izq: tramos(ap.izq).filter((x) => x.length >= 2), der: tramos(ap.der).filter((x) => x.length >= 2) };
-  if (pasos.izq.length < 2 || pasos.der.length < 2) return invalido('No pude distinguir suficientes pasos. Deja el teléfono quieto y apoyado, y da al menos 4 a 6 pasos.');
+  if (pasos.izq.length < 2 || pasos.der.length < 2) return invalido('No vi suficientes pasos. Apoya el teléfono para que no se mueva y da 6 pasos o más.');
   const medidas = {};
   const haciaApoyo = {};
   for (const l of LADOS) {
@@ -200,7 +200,7 @@ function pasosLado(c) {
     if (signo && Math.sign(s) !== signo) cruces.push(t);
     signo = Math.sign(s);
   }
-  if (cruces.length < 3) return invalido('No pude contar suficientes pasos. Camina de lado a la cámara, al menos 4 a 6 pasos.');
+  if (cruces.length < 3) return invalido('No vi suficientes pasos. Cruza por delante del teléfono dando 6 pasos o más.');
   const t = c[Math.floor(c.length / 2)].t;
   return {
     valido: true,

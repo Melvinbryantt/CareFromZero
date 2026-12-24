@@ -2,7 +2,9 @@
 // Aquí no se envía nada: solo se arma el texto y el archivo.
 import { ACTIVIDADES } from '../datos/actividades.js';
 import { DIAGNOSTICOS, EVITAR } from '../datos/diagnosticos.js';
-import { verMedida } from '../datos/medidas.js';
+import { t } from '../idiomas/index.js';
+import { verPeso, verAltura } from '../datos/unidades.js';
+import { verMedida, enPalabras } from '../datos/medidas.js';
 
 export const FORMATO = 'carefromzero-1';
 
@@ -17,35 +19,34 @@ export const REGLAS_IA = `Eres un apoyo para una persona que hoy no puede pagar 
 - Responde en el idioma de la persona, con palabras sencillas.`;
 
 export function textoDelCaso({ datos, resultados, hallazgos, plan }, { salud }) {
-  const nombres = (lista, ids) => lista.filter((x) => ids?.includes(x.id)).map((x) => x.texto).join('; ') || 'ninguno';
-  const p = [];
+  const nombres = (lista, ids) => lista.filter((x) => ids?.includes(x.id)).map((x) => t(x.texto)).join('; ') || t('ninguno');
+  const p = [`## ${t('Sobre la persona')}`];
   if (salud) {
-    p.push('## Sobre la persona',
-      `Edad: ${datos.edad}. Peso: ${datos.peso ? `${datos.peso} kg` : 'no lo dijo'}. Estatura: ${datos.estatura ? `${datos.estatura} cm` : 'no la dijo'}. Dolor habitual: ${datos.dolor} de 10.`,
-      `Diagnósticos que indicó: ${nombres(DIAGNOSTICOS, datos.diagnosticos)}.`,
-      `Prohibido por su médico: ${nombres(EVITAR, datos.evitar)}.`);
-    if (datos.notas) p.push(`Notas de la persona: """${datos.notas}"""`);
+    p.push(`${t('Edad')}: ${datos.edad}. ${t('Peso')}: ${datos.peso ? verPeso(datos.peso, datos.unidadPeso) : t('no lo dijo')}. ${t('Altura')}: ${datos.estatura ? verAltura(datos.estatura, datos.unidadAltura) : t('no lo dijo')}. ${t('Dolor de 0 a 10')}: ${datos.dolor}.`,
+      `${t('Diagnóstico médico')}: ${nombres(DIAGNOSTICOS, datos.diagnosticos)}.`,
+      `${t('Prohibido por su médico')}: ${nombres(EVITAR, datos.evitar)}.`);
+    if (datos.notas) p.push(`${t('Lo que escribió la persona')}: """${datos.notas}"""`);
   } else {
-    p.push('## Sobre la persona', 'Prefirió no compartir sus datos de salud. Pregúntale lo que necesites para recomendar con seguridad.');
+    p.push(t('Prefirió no compartir sus datos de salud. Pregúntale lo que necesites para recomendar con seguridad.'));
   }
-  p.push('', '## Lo que midió CareFromZero', 'Desvío de rodilla: positivo es hacia adentro, negativo hacia afuera.');
+  p.push('', `## ${t('Lo que midió CareFromZero')}`, t('Desvío de rodilla: positivo es hacia adentro, negativo hacia afuera.'));
   for (const a of ACTIVIDADES) {
     const r = resultados[a.id];
-    if (r?.valido) p.push(`### ${a.nombre} (${r.repeticiones} repeticiones o pasos)`, ...Object.entries(r.medidas).map(([k, m]) => `- ${verMedida(k, m)}`));
+    if (r?.valido) p.push(`### ${t(a.nombre)} (${t('repeticiones o pasos')}: ${r.repeticiones})`, ...Object.entries(r.medidas).map(([k, m]) => `- ${enPalabras(k, m, a.tipo)}. (${verMedida(k, m)})`));
   }
-  p.push('', '## Lo que señaló', ...(hallazgos.length
+  p.push('', `## ${t('Lo que señaló')}`, ...(hallazgos.length
     ? hallazgos.map((h) => `- ${h.titulo} (${h.detalles.map((d) => `${d.nombre}: ${d.texto}`).join('; ')})`)
-    : ['- Nada llamativo.']));
-  p.push('', '## Plan actual', ...(plan.ejercicios.length ? plan.ejercicios.map((e) => `- ${e.nombre}: ${e.dosis}`) : ['- Ninguno.']));
+    : [`- ${t('Nada llamativo.')}`]));
+  p.push('', `## ${t('Plan actual')}`, ...(plan.ejercicios.length ? plan.ejercicios.map((e) => `- ${t(e.nombre)}: ${t(e.dosis)}`) : [`- ${t('ninguno')}`]));
   return p.join('\n');
 }
 
-export const mensajeParaIA = (texto, conFotos) => `${REGLAS_IA}
+export const mensajeParaIA = (texto, conFotos) => `${t(REGLAS_IA)}
 
 ${texto}
 
-## Qué te pido
-${conFotos ? 'Te adjunto fotos en orden, con la cara tapada y las líneas del cuerpo dibujadas. Míralas junto con las medidas. ' : ''}Dime qué puede estar pasando, qué más debería grabar o preguntar, y si mejorarías algo del plan.`;
+## ${t('Qué te pido')}
+${conFotos ? `${t('Te adjunto fotos en orden, con la cara tapada y las líneas del cuerpo dibujadas. Míralas junto con las medidas.')} ` : ''}${t('Dime qué puede estar pasando, qué más debería grabar o preguntar, y si mejorarías algo del plan.')}`;
 
 /** Archivo que lee la conexión MCP (mcp/servidor.mjs). fotos: { idActividad: 'data:image/jpeg;base64,...' } */
 export const archivoDelCaso = (texto, fotos) => JSON.stringify({ formato: FORMATO, creado: new Date().toISOString(), texto, fotos });
